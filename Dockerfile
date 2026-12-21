@@ -1,12 +1,12 @@
-FROM node:latest
+FROM node:24-slim
 
 WORKDIR /usr/app
-# Copy package.json file
-COPY ["package.json", "./"]
-RUN npm install
-# Copy other resources
-ADD . /usr/app
 
-RUN npm run build
+COPY package.json package-lock.json ./
+RUN npm ci --legacy-peer-deps
+
+COPY . .
+
+RUN npx prisma generate && npm run build
 
 CMD ["node", "dist/index.js"]

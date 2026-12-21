@@ -1,25 +1,35 @@
-import { Interaction } from "discord.js";
+import { Interaction, MessageFlags } from "discord.js";
 import interactionButtonHandler from "./interactions/buttonInteractions";
 import interactionCommandHandler from "./interactions/commandInteraction";
-import CreateButtons from "./interactions/utils/createButtons";
 
 /**
- * Handles all the interactions.
- * @param interaction
+ * Handles all Discord interactions with a top-level error boundary.
  */
-async function handleInteractions(interaction: Interaction) {
-  const buttons: CreateButtons = new CreateButtons();
-
-  const interactionButtons = buttons.createInteractionButtons();
-
-  // Handle the different interaction types
-  if (interaction.isCommand()) {
-    interactionCommandHandler(interaction, interactionButtons);
-  } else if (interaction.isButton()) {
-    interactionButtonHandler(interaction);
-  } else {
-    // To be Implemented in Future if needed
-    return;
+async function handleInteractions(interaction: Interaction): Promise<void> {
+  try {
+    if (interaction.isCommand()) {
+      await interactionCommandHandler(interaction);
+    } else if (interaction.isButton()) {
+      await interactionButtonHandler(interaction);
+    }
+  } catch (error) {
+    console.error("Error handling interaction:", error);
+    if (interaction.isRepliable()) {
+      try {
+        if (interaction.deferred || interaction.replied) {
+          await interaction.editReply({
+            content: "An unexpected error occurred while processing that action.",
+          });
+        } else {
+          await interaction.reply({
+            content: "An unexpected error occurred while processing that action.",
+            flags: MessageFlags.Ephemeral,
+          });
+        }
+      } catch (replyError) {
+        console.error("Failed to send interaction error reply:", replyError);
+      }
+    }
   }
 }
 

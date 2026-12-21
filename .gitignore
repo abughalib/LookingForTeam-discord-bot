@@ -5,3 +5,4 @@ docker-compose.test.yml
 .env
 *.db
 coverage
+data/lancedb/

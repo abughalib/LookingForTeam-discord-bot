@@ -1,12 +1,12 @@
 import { AppSettings } from "./settings";
-import { SystemFactionInfo, Factions } from "./systemInfoModel";
+import { SystemFactionInfo } from "./systemInfoModel";
 import {
   ServerStatusModel,
   SystemDeath,
   SystemInfo,
   SystemTrafficInfo,
 } from "./models";
-import { getSystemInfoFromCache, cacheSystemInfo } from "./database";
+import { cacheSystemInfo, getSystemInfoFromCacheWithAge } from "./database";
 import { httpsRequest } from "./httpsRequest";
 
 /*
@@ -14,197 +14,133 @@ import { httpsRequest } from "./httpsRequest";
 */
 
 class EDSM {
-  constructor() { }
-
-  /*
-    Args:
-      systemName: string // Elite Dangerous system Name
-    Returns:
-      json_data: json // EDSM system faction info [SystemFactionInfo]
-    Description:
-      Fetches system Factions from EDSM
-  */
-  async fetchSystemFactionInfo(systemName: string, showHistory: number = 0) {
+  private static async fetchJson<T>(
+    url: string,
+    label: string,
+    timeoutMs: number = AppSettings.DEFAULT_HTTP_TIMEOUT_MS,
+  ): Promise<T | null> {
     try {
-      let resp = await httpsRequest(
-        `${AppSettings.BOT_SYSTEM_FACTION_FETCH_URL}?systemName=${encodeURIComponent(systemName)}&showHistory=${showHistory}`,
-        {
-          method: "GET",
-          headers: AppSettings.BOT_HEADER,
-        }
-      );
+      const resp = await httpsRequest(url, {
+        method: "GET",
+        headers: AppSettings.BOT_HEADER,
+        timeoutMs,
+      });
+
       if (!resp.ok) {
         const body = await resp.text().catch(() => "<unable to read body>");
         console.error(
-          "EDSM faction fetch non-ok response:",
+          `EDSM ${label} non-ok response:`,
           resp.status,
           resp.statusText,
-          body,
+          body.slice(0, 300),
         );
         return null;
       }
-      return await resp.json();
+
+      return (await resp.json()) as T;
     } catch (error) {
-      console.error("EDSM Faction fetch error:", error);
+      console.error(`EDSM ${label} fetch error:`, error);
       return null;
     }
+  }
+
+  async fetchSystemFactionInfo(
+    systemName: string,
+    showHistory: number = 0,
+  ): Promise<SystemFactionInfo | null> {
+    const url = `${AppSettings.BOT_SYSTEM_FACTION_FETCH_URL}?systemName=${encodeURIComponent(systemName)}&showHistory=${showHistory}`;
+    return EDSM.fetchJson<SystemFactionInfo>(url, `faction (${systemName})`);
   }
 
   // Elite Dangerous server status
   async eliteServerStatus(): Promise<ServerStatusModel | null> {
-    try {
-      let resp = await httpsRequest(AppSettings.BOT_ELITE_SERVER_FETCH_URL, {
-        headers: AppSettings.BOT_HEADER,
-      });
-      if (!resp.ok) {
-        const body = await resp.text().catch(() => "<unable to read body>");
-        console.error(
-          "EDSM elite server fetch non-ok response:",
-          resp.status,
-          resp.statusText,
-          body,
-        );
-        return null;
-      }
-      let resp_json = await resp.json();
-      let serverStatus: ServerStatusModel = resp_json;
-      return serverStatus;
-    } catch (error) {
-      console.error("EDSM Server Status fetch error:", error);
-      return null;
-    }
+    return EDSM.fetchJson<ServerStatusModel>(
+      AppSettings.BOT_ELITE_SERVER_FETCH_URL,
+      "server status",
+    );
   }
 
   // Elite Dangerous system Traffic info with Breakdown by ships
-  async getSystemTrafficInfo(systemName: string): Promise<any | null> {
-    try {
-      let resp = await httpsRequest(
-        `${AppSettings.BOT_SYSTEM_TRAFFIC_FETCH_URL}?systemName=${encodeURIComponent(systemName)}`,
-        {
-          method: "GET",
-          headers: AppSettings.BOT_HEADER,
-        }
-      );
-      if (!resp.ok) {
-        const body = await resp.text().catch(() => "<unable to read body>");
-        console.error(
-          "EDSM traffic fetch non-ok response:",
-          systemName,
-          resp.status,
-          resp.statusText,
-          body,
-        );
-        return null;
-      }
-      return await resp.json();
-    } catch (error) {
-      console.error("EDSM Traffic fetch error:", error);
-      return null;
-    }
+  async getSystemTrafficInfo(
+    systemName: string,
+  ): Promise<SystemTrafficInfo | null> {
+    const url = `${AppSettings.BOT_SYSTEM_TRAFFIC_FETCH_URL}?systemName=${encodeURIComponent(systemName)}`;
+    const data = await EDSM.fetchJson<SystemTrafficInfo>(
+      url,
+      `traffic (${systemName})`,
+    );
+    if (!data || !data.name) return null;
+    return data;
   }
 
-  /*
-    Args:
-      systemName: string // Elite Dangerous system Name
-    Returns:
-      systemDeath // [SystemDeath]
-  */
   async getSystemDeath(systemName: string): Promise<SystemDeath | null> {
-    try {
-      let resp = await httpsRequest(
-        `${AppSettings.BOT_SYSTEM_DEATHS_INFO_FETCH_URL}?systemName=${encodeURIComponent(systemName)}`,
-        {
-          method: "GET",
-          headers: AppSettings.BOT_HEADER,
-        }
-      );
-      if (!resp.ok) {
-        const body = await resp.text().catch(() => "<unable to read body>");
-        console.error(
-          "EDSM death fetch non-ok response:",
-          systemName,
-          resp.status,
-          resp.statusText,
-          body,
-        );
-        return null;
-      }
-      let resp_json = await resp.json();
-      let systemDeath: SystemDeath = resp_json;
-      return systemDeath;
-    } catch (error) {
-      console.error("EDSM Death fetch error:", error);
-      return null;
-    }
+    const url = `${AppSettings.BOT_SYSTEM_DEATHS_INFO_FETCH_URL}?systemName=${encodeURIComponent(systemName)}`;
+    const data = await EDSM.fetchJson<SystemDeath>(
+      url,
+      `death (${systemName})`,
+    );
+    if (!data || !data.name) return null;
+    return data;
   }
-
-  /*
-    Args:
-      systemName: string // Elite Dangerous system Name
-    Returns:
-      systemfactioninfo // [SystemFactionInfo]
-  */
 
   async getSystemFactionInfo(
     systemName: string,
     showHistory: number = 0,
   ): Promise<SystemFactionInfo | null> {
-    let json_data = await this.fetchSystemFactionInfo(systemName, showHistory);
+    const jsonData = await this.fetchSystemFactionInfo(systemName, showHistory);
 
-    if (!json_data) {
-      console.error("EDSM not responding: ", json_data);
+    if (!jsonData || !jsonData.id) {
       return null;
     }
 
     return {
-      id: json_data.id,
-      id64: json_data.id64,
-      name: json_data.name,
-      url: json_data.url,
-      controllingFaction: json_data.controllingFaction,
-      factions: json_data.factions,
+      id: jsonData.id,
+      id64: jsonData.id64,
+      name: jsonData.name,
+      url: jsonData.url,
+      controllingFaction: jsonData.controllingFaction,
+      factions: Array.isArray(jsonData.factions) ? jsonData.factions : [],
     };
   }
 
   static async getSystemInfo(systemName: string): Promise<SystemInfo | null> {
-    // First, try to get from cache
+    let staleCached: SystemInfo | null = null;
+
+    // First, try to get a fresh entry from cache
     try {
-      const cachedSystemInfo = await getSystemInfoFromCache(systemName);
-      if (cachedSystemInfo) {
-        return cachedSystemInfo;
+      const { systemInfo, isExpired } = await getSystemInfoFromCacheWithAge(
+        systemName,
+        AppSettings.DEFAULT_SYSTEM_INFO_CACHE_MAX_AGE_HOURS,
+      );
+      if (systemInfo && !isExpired) {
+        return systemInfo;
+      }
+      if (systemInfo && isExpired) {
+        staleCached = systemInfo;
       }
     } catch (error) {
       console.error(
-        "Error retrieving from cache, proceeding with API call:",
+        "Error retrieving system info from cache, proceeding with API call:",
         error,
       );
     }
 
-    // If not in cache, fetch from API
-    const systemInfo = await httpsRequest(
-      AppSettings.BOT_SYSTEM_INFO_FETCH_URL +
-      `?systemName=${encodeURIComponent(systemName)}&showCoordinates=1`,
-      {
-        method: "GET",
-        headers: AppSettings.BOT_HEADER,
-      },
+    // If not in cache or expired, fetch from API
+    const url = `${AppSettings.BOT_SYSTEM_INFO_FETCH_URL}?systemName=${encodeURIComponent(systemName)}&showCoordinates=1`;
+    const systemInfoData = await EDSM.fetchJson<SystemInfo>(
+      url,
+      `system info (${systemName})`,
     );
 
-    if (!systemInfo.ok) {
-      console.error("EDSM not responding: ", systemInfo.statusText);
-      return null;
+    if (!systemInfoData || !systemInfoData.name || !systemInfoData.coords) {
+      // Fall back to stale cached coordinates if EDSM failed or timed out
+      return staleCached;
     }
 
-    const systemInfoData: SystemInfo = await systemInfo.json();
-
-    // Cache the result if it's valid
-    if (systemInfoData && systemInfoData.coords) {
-      try {
-        await cacheSystemInfo(systemInfoData);
-      } catch (error) {
-        console.error("Error caching system info:", error);
-        // Don't throw here, just log the error since we still have the data
-      }
+    try {
+      await cacheSystemInfo(systemInfoData);
+    } catch (error) {
+      console.error("Error caching system info:", error);
     }
 
     return systemInfoData;

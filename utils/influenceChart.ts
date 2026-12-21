@@ -1,146 +1,158 @@
 import QuickChart from "quickchart-js";
 import { Factions } from "./systemInfoModel";
 
-// InfluenceData used for QuickChart
-// in the dataset.
-interface InfluenceData {
+interface InfluenceDataset {
   label: string;
-  data: Array<number>;
+  data: Array<number | null>;
   fill: boolean;
   pointRadius: number;
   borderWidth: number;
   lineTension: number;
+  spanGaps: boolean;
+}
+
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+function toUtcDayKey(timestampMs: number): string {
+  const date = new Date(timestampMs);
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 /**
- * Create a chart of faction influence over the days
- * Using quickchart.io
- * @param factions Factions present in the system
- * @param days Days for which the chart is required
+ * Builds 1-indexed day-month labels and aligned UTC day keys for the last `days` days.
  */
+export function getDayMonthRange(
+  days: number,
+  nowMs: number = Date.now(),
+): { labels: string[]; dayKeys: string[] } {
+  const nowDate = new Date(nowMs);
+  const todayUtcMidnight = Date.UTC(
+    nowDate.getUTCFullYear(),
+    nowDate.getUTCMonth(),
+    nowDate.getUTCDate(),
+  );
 
+  const labels: string[] = [];
+  const dayKeys: string[] = [];
+
+  for (let offset = days; offset >= 0; offset--) {
+    const ts = todayUtcMidnight - offset * ONE_DAY_MS;
+    const date = new Date(ts);
+    labels.push(`${date.getUTCDate()}-${date.getUTCMonth() + 1}`);
+    dayKeys.push(toUtcDayKey(ts));
+  }
+
+  return { labels, dayKeys };
+}
+
+/**
+ * Aligns a faction's influence history chronologically onto the provided UTC day keys.
+ * Takes the latest observation per day and carries forward the last known value across gaps.
+ */
+export function alignInfluenceSeries(
+  influenceHistory: Record<string, number>,
+  dayKeys: string[],
+): Array<number | null> {
+  if (dayKeys.length === 0) return [];
+
+  const entries = Object.entries(influenceHistory)
+    .map(([key, value]) => ({
+      timestampMs: Number(key) * 1000,
+      influencePct: value * 100,
+    }))
+    .filter(
+      (entry) =>
+        Number.isFinite(entry.timestampMs) && Number.isFinite(entry.influencePct),
+    )
+    .sort((a, b) => a.timestampMs - b.timestampMs);
+
+  if (entries.length === 0) return [];
+
+  const firstKey = dayKeys[0];
+  let lastKnown: number | null = null;
+  const latestByDay = new Map<string, number>();
+
+  for (const entry of entries) {
+    const dayKey = toUtcDayKey(entry.timestampMs);
+    if (dayKey < firstKey) {
+      lastKnown = entry.influencePct;
+    } else {
+      latestByDay.set(dayKey, entry.influencePct);
+    }
+  }
+
+  const series: Array<number | null> = [];
+  for (const dayKey of dayKeys) {
+    if (latestByDay.has(dayKey)) {
+      lastKnown = latestByDay.get(dayKey)!;
+    }
+    series.push(lastKnown);
+  }
+
+  return series;
+}
+
+/**
+ * Create a chart URL of faction influence over the last `days` days using quickchart.io.
+ * Returns null if no faction has usable history or QuickChart fails.
+ */
 async function createInfluenceChart(
   factions: Factions[],
   days: number,
+  nowMs: number = Date.now(),
 ): Promise<string | null> {
-  // Factions Present in that system.
-  let factionsName = [];
+  const { labels, dayKeys } = getDayMonthRange(days, nowMs);
+  const datasets: InfluenceDataset[] = [];
 
-  // Influence of the factions with respect to time.
-  // with QuickChart options
-  let dataset: Array<InfluenceData> = [];
-
-  // X - Axis of the Chart (Showing Date);
-  let timeAxis: Array<string> = getDayMonthRange(days);
-
-  for (let i = 0; i < factions.length; i += 1) {
-    // If the faction is present in the system
-    if (factions[i].influence >= 0.01) {
-      factionsName.push(factions[i].name);
-
-      let history = factions[i].influenceHistory;
-
-      // If history is not available
-      // Reason would be faction retreted.
-      if (!history) {
-        continue;
-      }
-      // Fill databse based on history timestamp
-      let timeInfluence = lastDays(history, days);
-
-      // Populated dataset Array.
-      dataset.push({
-        label: factions[i].name,
-        data: timeInfluence,
-        fill: false,
-        pointRadius: 2,
-        lineTension: 0.4,
-        borderWidth: 1,
-      });
+  for (const faction of factions) {
+    if (faction.influence < 0.01 || !faction.influenceHistory) {
+      continue;
     }
+
+    const series = alignInfluenceSeries(faction.influenceHistory, dayKeys);
+    if (series.every((point) => point === null)) {
+      continue;
+    }
+
+    datasets.push({
+      label: faction.name,
+      data: series,
+      fill: false,
+      pointRadius: 2,
+      lineTension: 0.4,
+      borderWidth: 1,
+      spanGaps: true,
+    });
   }
 
-  // Initialize quickChart
-  const quickChart: QuickChart = new QuickChart();
+  if (datasets.length === 0) {
+    return null;
+  }
 
-  // Set Chart Type & Data
-  quickChart.setConfig({
-    type: "line",
-    data: {
-      labels: timeAxis,
-      datasets: dataset,
-    },
-    options: {
-      legend: {
-        position: "bottom",
-        align: "start",
+  try {
+    const quickChart = new QuickChart();
+    quickChart.setConfig({
+      type: "line",
+      data: {
+        labels,
+        datasets,
       },
-    },
-  });
+      options: {
+        legend: {
+          position: "bottom",
+          align: "start",
+        },
+      },
+    });
 
-  // Get the short URL of the chart
-  return quickChart.getShortUrl();
-}
-
-/**
- * Get the influence of the faction for the last given days.
- * @param influenceHistory Influence history of the faction
- * @param days Days for which the influence is required
- */
-function lastDays(
-  influenceHistory: Map<string, number>,
-  days: number,
-): Array<number> {
-  let influence: Array<number> = [];
-
-  // Get Date Range
-  const today = Date.now();
-  const oneDayEpoch = 24 * 60 * 60 * 1000;
-  const lastDaysEpoch = days * oneDayEpoch;
-  const dateOnThatDate = new Date(today - lastDaysEpoch);
-
-  // Sort the history based on timestamp
-  for (let [key, value] of Object.entries(influenceHistory)) {
-    let int_key = parseInt(key) * 1000;
-    if (int_key > dateOnThatDate.getTime()) {
-      influence.push(value * 100);
-    }
+    return await quickChart.getShortUrl();
+  } catch (error) {
+    console.error("Failed to generate QuickChart influence graph:", error);
+    return null;
   }
-
-  // if the influence history is not complete,
-  // fill the missing days with last influence value
-  // Assuming that the influence is not changing if not being detected
-  if (influence.length !== 0) {
-    const last_value = influence[influence.length - 1];
-    for (let i = influence.length; i <= days; i += 1) {
-      influence.push(last_value);
-    }
-  }
-  return influence;
-}
-
-/**
- * Get the date range for the last given days.
- * @param days No of days for which data needs to be fetched
- */
-
-function getDayMonthRange(days: number): Array<string> {
-  let day_month: Array<string> = [];
-
-  // Get Date Range
-  const today = Date.now();
-  const oneDayEpoch = 24 * 60 * 60 * 1000;
-  const lastDaysEpoch = days * oneDayEpoch;
-  const dateOnThatDate = new Date(today - lastDaysEpoch);
-
-  // Increment date by one day
-  // Populate the day_month array
-  for (let i = dateOnThatDate.getTime(); i <= today; i += oneDayEpoch) {
-    const givenDate = new Date(i);
-    day_month.push(givenDate.getDate() + "-" + givenDate.getMonth());
-  }
-
-  return day_month;
 }
 
 export default createInfluenceChart;

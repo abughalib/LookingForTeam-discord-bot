@@ -40,7 +40,7 @@ async function setCommands(client: Client) {
         CommandLocalizations.LOOKING_FOR_TEAM_DESCRIPTION,
       options: [
         {
-          name: AppSettings.INTERACTION_PLAYFORM_ID,
+          name: AppSettings.INTERACTION_PLATFORM_ID,
           description:
             CommandLocalizations.LOOKING_FOR_TEAM_PLATFORM_DESCRIPTION["en-US"],
           description_localizations:
@@ -57,15 +57,16 @@ async function setCommands(client: Client) {
             CommandLocalizations.LOOKING_FOR_TEAM_DURATION_DESCRIPTION,
           required: false,
           type: ApplicationCommandOptionType.Number,
+          min_value: 0,
         },
         {
           name: AppSettings.INTERACTION_GAME_VERSION_ID,
           description:
-            CommandLocalizations.LOOKING_FOR_TEAM_GAME_MODE_DESCRIPTION[
+            CommandLocalizations.LOOKING_FOR_TEAM_GAME_VERSION_DESCRIPTION[
               "en-US"
             ],
           description_localizations:
-            CommandLocalizations.LOOKING_FOR_TEAM_GAME_MODE_DESCRIPTION,
+            CommandLocalizations.LOOKING_FOR_TEAM_GAME_VERSION_DESCRIPTION,
           required: false,
           type: ApplicationCommandOptionType.String,
           choices: AppSettings.INTERACTION_GAME_VERSION_CHOICES,
@@ -109,6 +110,7 @@ async function setCommands(client: Client) {
             CommandLocalizations.LOOKING_FOR_TEAM_GAME_MODE_DESCRIPTION,
           required: false,
           type: ApplicationCommandOptionType.String,
+          choices: AppSettings.INTERACTION_GAME_MODE_CHOICES,
         },
         {
           name: AppSettings.INTERACTION_WHEN_ID,
@@ -118,6 +120,7 @@ async function setCommands(client: Client) {
             CommandLocalizations.LOOKING_FOR_TEAM_WHEN_DESCRIPTION,
           required: false,
           type: ApplicationCommandOptionType.Number,
+          min_value: 0,
         },
         {
           name: AppSettings.INTERACTION_EXTRA_ID,
@@ -161,6 +164,7 @@ async function setCommands(client: Client) {
           description: AppSettings.INTERACTION_COLONIZATION_PROJECT_NAME_DESC,
           required: true,
           type: ApplicationCommandOptionType.String,
+          max_length: 80,
         },
         {
           name: AppSettings.INTERACTION_COLONIZATION_STARPORT_TYPE_ID,
@@ -200,6 +204,8 @@ async function setCommands(client: Client) {
           description: AppSettings.INTERACTION_COLONIZATION_PROGRESS_DESC,
           required: false,
           type: ApplicationCommandOptionType.Number,
+          min_value: 0,
+          max_value: 100,
         },
         {
           name: AppSettings.INTERACTION_COLONIZATION_NOTES_ID,
@@ -221,6 +227,7 @@ async function setCommands(client: Client) {
           description: AppSettings.INTERACTION_COLONIZATION_PROJECT_NAME_DESC,
           required: true,
           type: ApplicationCommandOptionType.String,
+          max_length: 80,
         },
       ],
     },
@@ -236,6 +243,7 @@ async function setCommands(client: Client) {
           description: AppSettings.INTERACTION_COLONIZATION_PROJECT_NAME_DESC,
           required: true,
           type: ApplicationCommandOptionType.String,
+          max_length: 80,
         },
       ],
     },
@@ -297,6 +305,7 @@ async function setCommands(client: Client) {
           description: AppSettings.INTERACTION_COLONIZATION_PROJECT_NAME_DESC,
           required: true,
           type: ApplicationCommandOptionType.String,
+          max_length: 80,
         },
       ],
     },
@@ -312,6 +321,7 @@ async function setCommands(client: Client) {
           description: AppSettings.INTERACTION_COLONIZATION_PROJECT_NAME_DESC,
           required: true,
           type: ApplicationCommandOptionType.String,
+          max_length: 80,
         },
       ],
     },
@@ -371,6 +381,8 @@ async function setCommands(client: Client) {
           description: AppSettings.INTERACTION_COLONIZATION_PROGRESS_DESC,
           required: false,
           type: ApplicationCommandOptionType.Number,
+          min_value: 0,
+          max_value: 100,
         },
         {
           name: AppSettings.INTERACTION_COLONIZATION_NOTES_ID,
@@ -395,6 +407,8 @@ async function setCommands(client: Client) {
           description: AppSettings.INTERACTION_DAY_DESC,
           required: false,
           type: ApplicationCommandOptionType.Number,
+          min_value: 1,
+          max_value: 100,
         },
       ],
     },
@@ -451,6 +465,19 @@ async function setCommands(client: Client) {
       description: AppSettings.INTERACTION_PING_DESC,
       description_localizations:
         CommandLocalizations.LOOKING_FOR_TEAM_PING_DESCRIPTION,
+    },
+    {
+      name: AppSettings.BOT_ASK_AI_COMMAND_NAME,
+      description: "Ask the Looking For Team bot a question",
+      options: [
+        {
+          name: AppSettings.INTERACTION_ASK_AI_QUESTION_ID,
+          description: AppSettings.INTERACTION_ASK_AI_QUESTION_DESC,
+          required: true,
+          type: ApplicationCommandOptionType.String,
+          max_length: 500,
+        },
+      ],
     }
   ];
 

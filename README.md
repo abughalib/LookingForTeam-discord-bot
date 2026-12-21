@@ -30,11 +30,12 @@
 
 This project is created with:
 
-- [Node](https://nodejs.org)
+- [Node](https://nodejs.org) (>= 24.16.0)
 - [TypeScript](https://www.typescriptlang.org/)
 - [Discordjs](https://discord.js.org/)
+- [Prisma](https://www.prisma.io/) + [SQLite](https://www.sqlite.org/)
 - [Quickchart](https://quickchart.io/)
-- [Sqlite](https://www.sqlite.org/)
+- [Ollama](https://ollama.com/) + [LanceDB](https://lancedb.com/) (optional `/ask` AI feature)
 
 ## Dependencies on Websites
 
@@ -43,6 +44,8 @@ This project is created with:
 - System Traffic: [EDSM](https://www.edsm.net/)
 - System Death: [EDSM](https://www.edsm.net/)
 - Last Tick Info: [ELITE BGS](https://elitebgs.app/bgsbot/)
+- Colonization Progress: [RavenColonial](https://ravencolonial.com/)
+- AI Web Search Fallback (optional): [LangSearch](https://langsearch.com/)
 
 ## Screenshots
 
@@ -79,7 +82,18 @@ This project is created with:
 
 ## Configure
 
-- Make Sure you have [Node 18+ Installed](https://nodejs.org/en/download/)
+- Make Sure you have [Node 24.16+ Installed](https://nodejs.org/en/download/)
+- Set `DATABASE_URL` (e.g., `export DATABASE_URL="file:./dev.db"`) and initialize the Prisma client & SQLite schema:
+  ```bash
+  npx prisma generate
+  npx prisma migrate deploy
+  ```
+- Optional environment variables for `/ask` AI support:
+  - `OLLAMA_HOST` (defaults to `http://localhost:11434`)
+  - `OLLAMA_MODEL` (defaults to `lfm2.5`)
+  - `OLLAMA_EMBED_MODEL` (defaults to `qllama/bge-small-en-v1.5`)
+  - `LANGSEARCH_API_KEY` (optional web-search fallback)
+  - To ingest PDFs into the local LanceDB knowledge base: `npx ts-node scripts/ingestPdf.ts <url-or-path> [doc-id]`
 - [Create a Discord bot](https://discord.com/developers/applications)
 - Go to Bot in Discord Developer Portal→ settings
   - Give your Bot a nice name and Picture
@@ -121,14 +135,18 @@ This project is created with:
 
 - Using NPM
   ```bash
-  npm install
-  ```
-  ```bash
+  npm ci --legacy-peer-deps
+  npx prisma generate
+  npm run typecheck
   npm run build
+  ```
+- Run Tests
+  ```bash
+  bash run-tests.sh
   ```
 - Docker
   ```bash
-    docker build .
+  docker build .
   ```
 
 ## Run dev mode
@@ -155,23 +173,19 @@ This project is created with:
 
 # Features
 
-- Create/Delete Team.
-- Accept/Reject/Cancel Team Invite.
-- Auto Message Delete when team expires.
-- System Faction History, Traffic and Death.
+- Create/Delete Team (`/wing`) with Accept/Reject/Cancel/Leave button flows.
+- Auto Message Delete when team expires (even after Discord's 15-minute webhook token expires).
+- System Faction Info & History Chart, Traffic (with 25-field capping), Death Info, and Last Server Tick.
+- System Colonization Tracking (`/colonization_add`, `/colonization_list`, `/colonization_join`, `/colonization_leave`, `/colonization_progress`, `/colonization_update`, `/colonization_remove`, `/colonization_help`) with distance sorting, RavenColonial caching, and paginated filter sessions.
+- SQLite + Prisma caching for EDSM system coordinates, EDSM traffic, and RavenColonial build progress.
+- Optional AI Q&A command (`/ask`) backed by Ollama, local LanceDB semantic search, and optional LangSearch web fallback.
 
 _Checkout the [Screenshots](#screenshots) section._
 
-# Features in Progress
-
-- Unit Testing.
-- Adding SQLite for caching the API result.
-- Adding channel ID for replies.
-
 # Future Plans
 
-- Adding more features like Exploration and Mining.
-- Make it available for other game without editing configuration
+- Persistent storage for scheduled team-expiry timers across restarts.
+- Make it available for other games without editing configuration.
 
 # Contribution
 
@@ -186,9 +200,8 @@ Before contributing, please read the [common contributors guide](https://opensou
 Change the values in [AppSetting](./utils/settings.ts)
 
 - `GAME_NAME`: Your Game Name
-- `DEFAULT_GAME_VERSION`: Your game Version.
-  _if you have only one version across Console and PC platform then leave `PC_CHANNEL_ID` empty_
-- `AVAILABLE_GAME_VERSIONS`: In case of Multiple game version.
+- `DEFAULT_PC_GAME_VERSION` / `DEFAULT_CONSOLE_GAME_VERSION`: Default game versions.
+- `INTERACTION_GAME_VERSION_CHOICES`: In case of multiple game versions.
 - `BOT_HELP_COMMAND_REPLY_FIELD_VALUES`: Change it according to your game.
 
   **Optional**

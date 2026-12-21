@@ -116,12 +116,18 @@ describe("Database Functions Unit Tests", () => {
       },
     ]);
 
-    // TODO: Update mock to handle new transaction-based participant system
-    // mockPrisma.participant.create.mockResolvedValue({
-    //   id: 1,
-    //   colonizationDataId: 1,
-    //   userId: "Test User",
-    // });
+    mockPrisma.participant.upsert.mockResolvedValue({
+      id: 1,
+      userId: "1234567890",
+    });
+    mockPrisma.participantOnProject.create.mockResolvedValue({
+      participantId: 1,
+      colonizationDataId: 1,
+      joinedAt: new Date(),
+    });
+    mockPrisma.$transaction.mockImplementation(async (callback: any) =>
+      callback(mockPrisma),
+    );
   });
 
   describe("addColonizationData", () => {
@@ -200,9 +206,14 @@ describe("Database Functions Unit Tests", () => {
       ]);
 
       const solPosition: Position = { x: 0, y: 0, z: 0 };
-      const result = await getAllColonizationData(1, 5, undefined);
-      expect(result).toBeDefined();
-      expect(result.length).toBeGreaterThanOrEqual(0);
+      const result = await getAllColonizationData(
+        1,
+        5,
+        undefined,
+        undefined,
+        solPosition,
+      );
+      expect(result).toHaveLength(1);
     });
 
     it("should handle pagination", async () => {
@@ -212,13 +223,21 @@ describe("Database Functions Unit Tests", () => {
   });
 
   describe("participateInColonizationData", () => {
-    it.skip("should successfully add a participant", async () => {
-      // TODO: Rewrite this test to handle the new transaction-based approach
-      // The function now uses prisma.$transaction with participant.upsert and participantOnProject.create
-      const result = await participateInColonizationData(1, "Commander Pilot");
+    it("should successfully add a participant", async () => {
+      const result = await participateInColonizationData(1, "1234567890");
       expect(result).toBeDefined();
-      // expect(mockPrisma.participant.upsert).toHaveBeenCalled();
-      // expect(mockPrisma.participantOnProject.create).toHaveBeenCalled();
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.participant.upsert).toHaveBeenCalledWith({
+        where: { userId: "1234567890" },
+        create: { userId: "1234567890" },
+        update: {},
+      });
+      expect(mockPrisma.participantOnProject.create).toHaveBeenCalledWith({
+        data: {
+          participantId: 1,
+          colonizationDataId: 1,
+        },
+      });
     });
   });
 

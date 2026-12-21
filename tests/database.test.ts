@@ -11,9 +11,16 @@ const mockPrisma = {
     update: jest.fn(),
     delete: jest.fn(),
   },
-  participants: {
-    create: jest.fn(),
+  participant: {
+    upsert: jest.fn(),
+    findUnique: jest.fn(),
   },
+  participantOnProject: {
+    create: jest.fn(),
+    findMany: jest.fn(),
+    delete: jest.fn(),
+  },
+  $transaction: jest.fn(),
   $disconnect: jest.fn(),
 };
 
@@ -35,7 +42,8 @@ import {
   removeColonizationDataById,
 } from "../utils/database";
 
-// Real Elite Dangerous solar systems data
+// Real Elite Dangerous solar systems data (use fresh timestamps so dynamic timeLeft never rots)
+const now = new Date();
 const mockColonizationData: Partial<ColonizationData>[] = [
   {
     id: 1,
@@ -51,8 +59,8 @@ const mockColonizationData: Partial<ColonizationData>[] = [
     isPrimaryPort: true,
     srv_survey_link: "https://survey.example.com/sol",
     isCompleted: false,
-    createdAt: new Date("2025-09-01"),
-    updatedAt: new Date("2025-09-10"),
+    createdAt: now,
+    updatedAt: now,
     addedBy: "Commander Jameson",
     notes: "Primary gateway station for Sol system",
   },
@@ -70,8 +78,8 @@ const mockColonizationData: Partial<ColonizationData>[] = [
     isPrimaryPort: false,
     srv_survey_link: "https://survey.example.com/sirius",
     isCompleted: false,
-    createdAt: new Date("2025-08-15"),
-    updatedAt: new Date("2025-09-09"),
+    createdAt: now,
+    updatedAt: now,
     addedBy: "Commander Chen",
     notes: "Industrial complex for Sirius Corp operations",
   },
@@ -89,8 +97,8 @@ const mockColonizationData: Partial<ColonizationData>[] = [
     isPrimaryPort: true,
     srv_survey_link: "https://survey.example.com/sagittarius-a-star",
     isCompleted: false,
-    createdAt: new Date("2025-08-01"),
-    updatedAt: new Date("2025-09-08"),
+    createdAt: now,
+    updatedAt: now,
     addedBy: "Commander Explorer",
     notes: "Deep space research station near galactic center",
   },
@@ -108,8 +116,8 @@ const mockColonizationData: Partial<ColonizationData>[] = [
     isPrimaryPort: true,
     srv_survey_link: "https://survey.example.com/alpha-centauri",
     isCompleted: true,
-    createdAt: new Date("2025-07-01"),
-    updatedAt: new Date("2025-08-15"),
+    createdAt: now,
+    updatedAt: now,
     addedBy: "Commander Trader",
     notes: "Completed trade hub in Alpha Centauri system",
   },
@@ -127,8 +135,8 @@ const mockColonizationData: Partial<ColonizationData>[] = [
     isPrimaryPort: false,
     srv_survey_link: "https://survey.example.com/proxima",
     isCompleted: false,
-    createdAt: new Date("2025-09-05"),
-    updatedAt: new Date("2025-09-10"),
+    createdAt: now,
+    updatedAt: now,
     addedBy: "Commander Science",
     notes: "Research outpost on Proxima Centauri b",
   },
@@ -215,7 +223,11 @@ describe("Database Functions", () => {
 
       const result = await getAllColonizationData();
 
-      expect(result).toEqual(expectedData);
+      // Default sort is ascending by timeLeft (43200, 86400, 172800, 604800)
+      const sortedExpected = [...expectedData].sort(
+        (a, b) => (a.timeLeft ?? 0) - (b.timeLeft ?? 0),
+      );
+      expect(result).toEqual(sortedExpected);
       expect(prisma.colonizationData.findMany).toHaveBeenCalledWith({
         where: { isCompleted: false },
       });
@@ -302,34 +314,41 @@ describe("Database Functions", () => {
   });
 
   describe("participateInColonizationData", () => {
-    it.skip("should successfully add a participant", async () => {
-      // TODO: Update this test to handle the new transaction-based approach
-      // The function now uses prisma.$transaction with participant.upsert and participantOnProject.create
-      const participantData = {
-        id: 1,
+    it("should successfully add a participant", async () => {
+      const participantRecord = { id: 10, userId: "1234567890" };
+      const relationRecord = {
+        participantId: 10,
         colonizationDataId: 1,
-        userId: "Commander Pilot",
         joinedAt: new Date(),
       };
-      // prisma.participant.upsert.mockResolvedValue(participantData);
+      prisma.participant.upsert.mockResolvedValue(participantRecord);
+      prisma.participantOnProject.create.mockResolvedValue(relationRecord);
+      prisma.$transaction.mockImplementation(async (callback: any) =>
+        callback(prisma),
+      );
 
-      const result = await participateInColonizationData(1, "Commander Pilot");
+      const result = await participateInColonizationData(1, "1234567890");
 
-      // expect(prisma.participant.upsert).toHaveBeenCalledWith({
-      //   where: { userId: "Commander Pilot" },
-      //   create: { userId: "Commander Pilot" },
-      //   update: {},
-      // });
-      expect(result).toBeDefined();
+      expect(prisma.participant.upsert).toHaveBeenCalledWith({
+        where: { userId: "1234567890" },
+        create: { userId: "1234567890" },
+        update: {},
+      });
+      expect(prisma.participantOnProject.create).toHaveBeenCalledWith({
+        data: {
+          participantId: 10,
+          colonizationDataId: 1,
+        },
+      });
+      expect(result).toEqual(relationRecord);
     });
 
-    it.skip("should handle errors when adding participant", async () => {
-      // TODO: Update this test for the new transaction-based approach
+    it("should handle errors when adding participant", async () => {
       const error = new Error("Participant already exists");
-      // prisma.$transaction.mockRejectedValue(error);
+      prisma.$transaction.mockRejectedValue(error);
 
       await expect(
-        participateInColonizationData(1, "Commander Pilot"),
+        participateInColonizationData(1, "1234567890"),
       ).rejects.toThrow(error);
     });
   });

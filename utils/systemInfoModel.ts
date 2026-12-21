@@ -4,7 +4,7 @@ interface Factions {
   allegiance: string;
   government: string;
   influence: number;
-  influenceHistory: Map<string, number> | null;
+  influenceHistory: Record<string, number> | null;
   state: string;
   activeStates: string;
   recoveringStates: string;

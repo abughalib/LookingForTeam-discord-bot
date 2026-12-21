@@ -3,55 +3,46 @@ import {
   checkDurationValidation,
   DurationValidation,
 } from "../../../utils/helpers";
+import { AppSettings } from "../../../utils/settings";
+
+async function respondWithError(
+  interaction: CommandInteraction,
+  content: string,
+): Promise<void> {
+  try {
+    if (interaction.deferred || interaction.replied) {
+      await interaction.editReply({ content });
+    } else {
+      await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+    }
+  } catch (err) {
+    console.error("Error sending duration validation message:", err);
+  }
+}
 
 /**
- *  Check if the duration is Valid.
- *  If the duration is valid, then return true.
- *  else send a ephemeral message to the user and return false.
- *  @param interaction CommandInteraction
- *  @param timer Time in hours
+ * Validates a duration/time value strictly in hours (0 <= hours <= MAXIMUM_HOURS_TEAM).
+ * Unit conversion (values > 10 treated as minutes) must happen BEFORE calling this function.
  */
 async function isValidDuration(
   interaction: CommandInteraction,
-  timer: number,
+  hours: number,
+  customLimitMessage?: string,
 ): Promise<boolean> {
-  // Check if the timer is valid
-
-  // If the duration is more than 10 hours consider it minutes
-  if (timer > 10) {
-    timer = timer / 60;
-  }
-
-  switch (checkDurationValidation(timer)) {
+  switch (checkDurationValidation(hours)) {
     case DurationValidation.INVALID:
-      await interaction
-        .reply({
-          content: "Please enter a valid hour",
-          flags: MessageFlags.Ephemeral,
-        })
-        .catch((err) => {
-          console.error(err);
-        });
+      await respondWithError(interaction, "Please enter a valid non-negative duration.");
       return false;
-    // In case if the Duration is more then allowd time [MAXIMUM_HOURS_TEAM]
     case DurationValidation.LIMIT_EXCEEDED:
-      await interaction
-        .reply({
-          flags: MessageFlags.Ephemeral,
-          content: "You cannnot request for more then 10 hours",
-        })
-        .catch((err) => {
-          console.error(
-            `Error If Duration/Timer is more then 10 hours dismiss it: ${err}`,
-          );
-        });
+      await respondWithError(
+        interaction,
+        customLimitMessage ??
+          `You cannot request for more than ${AppSettings.MAXIMUM_HOURS_TEAM} hours.`,
+      );
       return false;
     case DurationValidation.VALID:
-      break;
-    default:
-      break;
+      return true;
   }
-  return true;
 }
 
 export default isValidDuration;

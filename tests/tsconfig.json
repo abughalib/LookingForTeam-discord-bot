@@ -7,6 +7,6 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["**/*.ts", "../utils/**/*.ts", "../prisma/schema.prisma"],
+  "include": ["**/*.ts", "../utils/**/*.ts", "../handlers/**/*.ts"],
   "exclude": ["node_modules", "dist", "../dist"]
 }

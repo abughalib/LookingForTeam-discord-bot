@@ -1,13 +1,18 @@
-import { Client, GatewayIntentBits, IntentsBitField, Events } from "discord.js";
+import { Client, Events, GatewayIntentBits } from "discord.js";
 import setCommands from "./handlers/commands";
 import handleInteractions from "./handlers/interactions";
+import { disconnectDatabase } from "./utils/database";
+
+const token = process.env.LOOKING_FOR_TEAM_BOT_TOKEN;
+if (!token) {
+  console.error(
+    "Missing LOOKING_FOR_TEAM_BOT_TOKEN environment variable. Exiting.",
+  );
+  process.exit(1);
+}
 
 const client = new Client({
-  intents: [
-    IntentsBitField.Flags.Guilds,
-    IntentsBitField.Flags.GuildMessages,
-    GatewayIntentBits.MessageContent,
-  ],
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages],
 });
 
 client.once(Events.ClientReady, async (readyClient) => {
@@ -20,8 +25,32 @@ client.once(Events.ClientReady, async (readyClient) => {
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
-  await handleInteractions(interaction);
+  try {
+    await handleInteractions(interaction);
+  } catch (error) {
+    console.error("Unhandled interaction error:", error);
+  }
 });
 
-client.login(process.env.LOOKING_FOR_TEAM_BOT_TOKEN);
-// client.login(process.env.TEST_BOT_TOKEN);
+let isShuttingDown = false;
+async function shutdown(signal: string) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  console.log(`Received ${signal}, shutting down gracefully...`);
+  try {
+    client.destroy();
+    await disconnectDatabase();
+  } catch (error) {
+    console.error("Error during shutdown:", error);
+  } finally {
+    process.exit(0);
+  }
+}
+
+process.on("SIGINT", () => void shutdown("SIGINT"));
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+
+client.login(token).catch((error) => {
+  console.error("Failed to login to Discord:", error);
+  process.exit(1);
+});
