@@ -30,10 +30,10 @@
 
 This project is created with:
 
-- [Node](https://nodejs.org) (>= 24.16.0)
+- [Node](https://nodejs.org) (>= 26.0.0)
 - [TypeScript](https://www.typescriptlang.org/)
 - [Discordjs](https://discord.js.org/)
-- [Prisma](https://www.prisma.io/) + [SQLite](https://www.sqlite.org/)
+- [Prisma](https://www.prisma.io/) 7 + [SQLite](https://www.sqlite.org/) (`@prisma/adapter-better-sqlite3`)
 - [Quickchart](https://quickchart.io/)
 - [Ollama](https://ollama.com/) + [LanceDB](https://lancedb.com/) (optional `/ask` AI feature)
 
@@ -82,7 +82,7 @@ This project is created with:
 
 ## Configure
 
-- Make Sure you have [Node 24.16+ Installed](https://nodejs.org/en/download/)
+- Make Sure you have [Node 26+ Installed](https://nodejs.org/en/download/)
 - Set `DATABASE_URL` (e.g., `export DATABASE_URL="file:./dev.db"`) and initialize the Prisma client & SQLite schema:
   ```bash
   npx prisma generate
@@ -135,7 +135,7 @@ This project is created with:
 
 - Using NPM
   ```bash
-  npm ci --legacy-peer-deps
+  npm ci
   npx prisma generate
   npm run typecheck
   npm run build
@@ -173,7 +173,8 @@ This project is created with:
 
 # Features
 
-- Create/Delete Team (`/wing`) with Accept/Reject/Cancel/Leave button flows.
+- Create/Delete Team (`/wing`) with **28 autocomplete activities** (incl. *Operations*, *Powerplay 2.0*, *System Colonization*, *Piracy*, *Exobiology*, *Surface Mining*, *Passenger / Transit*, *BGS Manipulation*, *Squadron / Vanguard Ops*, *Multi-Crew*, *Engineering / Materials*, *Search & Rescue*, and *Carrier Logistics*), custom free-text activity support, dynamic `sub_activity` scenarios, `difficulty` (*Easy / Normal / Hard*), `Squadron PG`, activity-aware spot defaults/caps, and Accept/Reject/Cancel/Leave button flows.
+- Non-blocking `/wing` enrichments: link active `colonization_project` entries (auto-filling system & RavenColonial link), cached EDSM `System Intel` for hotspot activities, and cached `Last BGS Tick` for BGS/Powerplay/Squadron wings.
 - Auto Message Delete when team expires (even after Discord's 15-minute webhook token expires).
 - System Faction Info & History Chart, Traffic (with 25-field capping), Death Info, and Last Server Tick.
 - System Colonization Tracking (`/colonization_add`, `/colonization_list`, `/colonization_join`, `/colonization_leave`, `/colonization_progress`, `/colonization_update`, `/colonization_remove`, `/colonization_help`) with distance sorting, RavenColonial caching, and paginated filter sessions.

@@ -12,7 +12,7 @@ fi
 
 if [ ! -d "node_modules" ]; then
     echo "Installing dependencies..."
-    npm ci --legacy-peer-deps
+    npm ci
 fi
 
 cleanup() {
@@ -34,7 +34,7 @@ export NODE_ENV=test
 export DATABASE_URL="file:./test.db"
 
 echo "Pushing Prisma schema to test database..."
-npx prisma db push --skip-generate
+npx prisma db push
 
 echo "Running tests..."
 echo "=================================================="

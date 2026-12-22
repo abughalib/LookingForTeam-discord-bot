@@ -1,3 +1,4 @@
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { ColonizationData, PrismaClient } from "@prisma/client";
 import { Position } from "../utils/models";
 
@@ -15,8 +16,10 @@ describe("Database Integration Tests (Simple)", () => {
   let prisma: PrismaClient;
 
   beforeAll(async () => {
-    // Use the same database as the main app for integration testing
-    prisma = new PrismaClient();
+    const adapter = new PrismaBetterSqlite3({
+      url: process.env.DATABASE_URL ?? "file:./test.db",
+    });
+    prisma = new PrismaClient({ adapter });
   });
 
   afterAll(async () => {

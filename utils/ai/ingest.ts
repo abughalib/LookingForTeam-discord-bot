@@ -12,6 +12,7 @@
  */
 
 import path from "path";
+import { PDFParse } from "pdf-parse";
 import { AppSettings } from "../settings";
 import { batchGenerateEmbeddings } from "./embedding";
 import {
@@ -19,11 +20,6 @@ import {
   DocumentChunk,
   insertDocuments,
 } from "./vectorStore";
-
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const pdfParse = require("pdf-parse") as (
-  buffer: Buffer,
-) => Promise<{ text: string; numpages: number }>;
 
 const SIMILARITY_THRESHOLD = 0.45;
 const MIN_CHUNK_CHARS = 200;
@@ -102,10 +98,19 @@ async function embedInBatches(texts: string[]): Promise<number[][]> {
  */
 export async function ingestPdf(source: string, docId: string): Promise<void> {
   const buffer = await loadPdf(source);
-  const parsed = await pdfParse(buffer);
-  const cleanText = cleanPdfText(parsed.text);
+  const parser = new PDFParse({ data: buffer });
+  let rawText: string;
+  let totalPages: number;
+  try {
+    const parsed = await parser.getText();
+    rawText = parsed.text;
+    totalPages = parsed.total;
+  } finally {
+    await parser.destroy();
+  }
+  const cleanText = cleanPdfText(rawText);
   console.log(
-    `[Ingest] Extracted ${cleanText.length} characters from PDF (${parsed.numpages} pages).`,
+    `[Ingest] Extracted ${cleanText.length} characters from PDF (${totalPages} pages).`,
   );
 
   const sentences = splitIntoSentences(cleanText);

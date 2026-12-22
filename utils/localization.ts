@@ -1,7 +1,7 @@
 export default class CommandLocalizations {
   static readonly LOOKING_FOR_TEAM_DESCRIPTION = {
-    "en-US": "Looking For Team Commands",
-    "en-GB": "Looking For Team Commands",
+    "en-US": "Post a team request so other players can join you",
+    "en-GB": "Post a team request so other players can join you",
     bg: "Команди за търсене на екип",
     "zh-CN": "查找团队命令",
     "zh-TW": "尋找團隊命令",
@@ -96,8 +96,8 @@ export default class CommandLocalizations {
   };
 
   static readonly LOOKING_FOR_TEAM_DURATION_DESCRIPTION = {
-    "en-US": "How long would you play (hours or minutes) numbers only?",
-    "en-GB": "How long would you play (hours or minutes) numbers only?",
+    "en-US": "How long you'll play (pick a preset or type e.g. 1h 30m, 45m, 2h)",
+    "en-GB": "How long you'll play (pick a preset or type e.g. 1h 30m, 45m, 2h)",
     bg: "Колко време ще играете (часове или минути) само числа?",
     "zh-CN": "你会玩多久（小时或分钟）只有数字？",
     "zh-TW": "你會玩多久（小時或分鐘）只有數字？",
@@ -129,8 +129,8 @@ export default class CommandLocalizations {
   };
 
   static readonly LOOKING_FOR_TEAM_ACTIVITY_DESCRIPTION = {
-    "en-US": "What are you planning to do in Game?",
-    "en-GB": "What are you planning to do in Game?",
+    "en-US": "What are you doing? (pick from the list or type your own)",
+    "en-GB": "What are you doing? (pick from the list or type your own)",
     bg: "Какво планирате да направите в играта?",
     "zh-CN": "你打算在游戏中做什么？",
     "zh-TW": "你打算在遊戲中做什麼？",
@@ -161,8 +161,8 @@ export default class CommandLocalizations {
   };
 
   static readonly LOOKING_FOR_TEAM_LOCATION_DESCRIPTION = {
-    "en-US": "Where are you (System Name)?",
-    "en-GB": "Where are you (System Name)?",
+    "en-US": "Star system or area (optional — defaults to Anywhere)",
+    "en-GB": "Star system or area (optional — defaults to Anywhere)",
     bg: "Къде си (име на системата)?",
     "zh-CN": "你在哪里（系统名称）？",
     "zh-TW": "你在哪裡（系統名稱）？",
@@ -193,8 +193,8 @@ export default class CommandLocalizations {
   };
 
   static readonly LOOKING_FOR_TEAM_SPOTS_DESCRIPTION = {
-    "en-US": "How much space you have in your Team?",
-    "en-GB": "How much space you have in your Team?",
+    "en-US": "How many open spots are left on your team?",
+    "en-GB": "How many open spots are left on your team?",
     bg: "Колко място имате в екипа си?",
     "zh-CN": "你的团队有多少空间？",
     "zh-TW": "你的團隊有多少空間？",
@@ -289,8 +289,8 @@ export default class CommandLocalizations {
   };
 
   static readonly LOOKING_FOR_TEAM_WHEN_DESCRIPTION = {
-    "en-US": "How long from now you need to play, leave clear or 0 for now?",
-    "en-GB": "How long from now you need to play, leave clear or 0 for now?",
+    "en-US": "When you start (pick a preset, or type 30m, 1h 30m, or 20:00 UTC)",
+    "en-GB": "When you start (pick a preset, or type 30m, 1h 30m, or 20:00 UTC)",
     bg: "Колко време от сега трябва да играете, оставете ясно или 0 за сега?",
     "zh-CN": "从现在开始你需要多长时间来玩，清除或0？",
     "zh-TW": "從現在開始你需要多長時間來玩，清除或0？",
@@ -418,8 +418,8 @@ export default class CommandLocalizations {
   };
 
   static readonly ELITE_SERVER_TICK_INFO_DESCRIPTION = {
-    "en-US": "Get Elite Server Tick Info",
-    "en-GB": "Get Elite Server Tick Info",
+    "en-US": "Check the BGS server tick, next estimate, and trend graph",
+    "en-GB": "Check the BGS server tick, next estimate, and trend graph",
     bg: "Получаване на информация за тиковете на Elite Server",
     "zh-CN": "获取Elite Server Tick信息",
     "zh-TW": "獲取Elite Server Tick信息",
@@ -482,8 +482,8 @@ export default class CommandLocalizations {
   };
 
   static readonly LOOKING_FOR_TEAM_EXTRA_DESCRIPTION = {
-    "en-US": "Is there anything else you want to Add?",
-    "en-GB": "Is there anything else you want to Add?",
+    "en-US": "Any extra note (e.g. voice chat, ship type, chill run)",
+    "en-GB": "Any extra note (e.g. voice chat, ship type, chill run)",
     bg: "Има ли нещо друго, което искате да добавите?",
     "zh-CN": "还有什么你想添加的吗？",
     "zh-TW": "還有什麼你想添加的嗎？",

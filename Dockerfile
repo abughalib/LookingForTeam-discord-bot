@@ -1,9 +1,9 @@
-FROM node:24-slim
+FROM node:26-slim
 
 WORKDIR /usr/app
 
 COPY package.json package-lock.json ./
-RUN npm ci --legacy-peer-deps
+RUN npm ci
 
 COPY . .
 

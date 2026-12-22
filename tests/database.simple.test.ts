@@ -25,6 +25,10 @@ const mockPrisma = {
   $disconnect: jest.fn(),
 };
 
+jest.mock("@prisma/adapter-better-sqlite3", () => ({
+  PrismaBetterSqlite3: jest.fn(() => ({})),
+}));
+
 // Mock @prisma/client
 jest.mock("@prisma/client", () => ({
   PrismaClient: jest.fn(() => mockPrisma),

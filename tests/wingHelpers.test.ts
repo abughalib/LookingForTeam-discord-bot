@@ -18,8 +18,13 @@ describe("wingInteraction helpers", () => {
 
     it("resolves standard game mode choice values to labels", () => {
       expect(getGameModeName("open_play", "Test")).toBe("Open Play");
-      expect(getGameModeName("tf_pg", "Test")).toBe("Fatherhood PG");
-      expect(getGameModeName("axin_pg", "Test")).toBe("Anti-Xeno Initiative");
+      expect(getGameModeName("tf_pg", "Test")).toBe("Fatherhood Private Group");
+      expect(getGameModeName("axin_pg", "Test")).toBe(
+        "Anti-Xeno Initiative PG",
+      );
+      expect(getGameModeName("squadron_pg", "Test")).toBe(
+        "Squadron Private Group",
+      );
     });
   });
 
@@ -40,7 +45,7 @@ describe("wingInteraction helpers", () => {
       expect(getGameVersionName("xbox", "beyond")).toBe(
         "Elite Dangerous Beyond",
       );
-      expect(getGameVersionName("ps", "any")).toBe("Elite Dangerous any");
+      expect(getGameVersionName("ps", "any")).toBe("Any Version");
     });
 
     it("preserves Odyssey on PC and defaults unspecified PC version to Odyssey", () => {
@@ -54,10 +59,22 @@ describe("wingInteraction helpers", () => {
   });
 
   describe("getActivityName", () => {
-    it("maps Odyssey-only activities to Any on console", () => {
+    it("maps Odyssey/Live 4.0 activities to Any on console and resolves new activities on PC", () => {
       expect(getActivityName("xbox", "cz_g")).toBe("Any");
       expect(getActivityName("ps", "ground_stuffs")).toBe("Any");
+      expect(getActivityName("xbox", "operations")).toBe("Any");
+      expect(getActivityName("ps", "powerplay")).toBe("Any");
+      expect(getActivityName("xbox", "colonization")).toBe("Any");
+      expect(getActivityName("xbox", "exobiology")).toBe("Any");
       expect(getActivityName("pc", "cz_g")).toBe("Conflict Zone (Ground)");
+      expect(getActivityName("pc", "operations")).toBe("Operations");
+      expect(getActivityName("pc", "piracy")).toBe("Piracy");
+      expect(getActivityName("pc", "multi_crew")).toBe("Multi-Crew");
+    });
+
+    it("preserves custom free-text activity names instead of rejecting", () => {
+      expect(getActivityName("pc", "Canyon Racing")).toBe("Canyon Racing");
+      expect(getActivityName("xbox", "Buckyball Run")).toBe("Buckyball Run");
     });
   });
 
@@ -74,8 +91,8 @@ describe("wingInteraction helpers", () => {
   describe("getPlatformName & getWingMessageTitle", () => {
     it("returns matching labels and titles", () => {
       expect(getPlatformName("pc")).toBe("PC");
-      expect(getPlatformName("xbox")).toBe("XBOX");
-      expect(getPlatformName("ps")).toBe("Play Station");
+      expect(getPlatformName("xbox")).toBe("Xbox");
+      expect(getPlatformName("ps")).toBe("PlayStation");
       expect(getWingMessageTitle("xbox")).toBe(
         AppSettings.XBOX_WING_REQUEST_INTERACTION_TITLE,
       );

@@ -3,11 +3,14 @@ import { AppSettings } from "./settings";
 import { httpsRequest } from "./httpsRequest";
 
 class BGSInfo {
-  async getLastTick(): Promise<TickInfo | null> {
+  async getLastTick(
+    timeoutMs: number = AppSettings.DEFAULT_HTTP_TIMEOUT_MS,
+  ): Promise<TickInfo | null> {
     try {
       const response = await httpsRequest(AppSettings.BOT_ELITE_BGS_TICKS_URL, {
         method: "GET",
         headers: AppSettings.BOT_HEADER,
+        timeoutMs,
       });
 
       if (!response.ok) {

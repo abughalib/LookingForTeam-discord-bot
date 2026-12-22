@@ -1,3 +1,4 @@
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import {
   ColonizationData,
   PrismaClient,
@@ -8,7 +9,9 @@ import { Position, SystemInfo } from "./models";
 import { RavenColonialProgress } from "./ravenTypes";
 import { AppSettings } from "./settings";
 
-const prisma = new PrismaClient();
+const databaseUrl = process.env.DATABASE_URL ?? "file:./database.db";
+const adapter = new PrismaBetterSqlite3({ url: databaseUrl });
+const prisma = new PrismaClient({ adapter });
 
 export interface ColonizationFilters {
   projectName?: string;

@@ -50,28 +50,6 @@ async function setCommands(client: Client) {
           choices: AppSettings.INTERACTION_PLATFORM_CHOICES,
         },
         {
-          name: AppSettings.INTERACTION_DURATION_ID,
-          description:
-            CommandLocalizations.LOOKING_FOR_TEAM_DURATION_DESCRIPTION["en-US"],
-          description_localizations:
-            CommandLocalizations.LOOKING_FOR_TEAM_DURATION_DESCRIPTION,
-          required: false,
-          type: ApplicationCommandOptionType.Number,
-          min_value: 0,
-        },
-        {
-          name: AppSettings.INTERACTION_GAME_VERSION_ID,
-          description:
-            CommandLocalizations.LOOKING_FOR_TEAM_GAME_VERSION_DESCRIPTION[
-              "en-US"
-            ],
-          description_localizations:
-            CommandLocalizations.LOOKING_FOR_TEAM_GAME_VERSION_DESCRIPTION,
-          required: false,
-          type: ApplicationCommandOptionType.String,
-          choices: AppSettings.INTERACTION_GAME_VERSION_CHOICES,
-        },
-        {
           name: AppSettings.INTERACTION_ACTIVITY_ID,
           description:
             CommandLocalizations.LOOKING_FOR_TEAM_ACTIVITY_DESCRIPTION["en-US"],
@@ -79,7 +57,7 @@ async function setCommands(client: Client) {
             CommandLocalizations.LOOKING_FOR_TEAM_ACTIVITY_DESCRIPTION,
           required: false,
           type: ApplicationCommandOptionType.String,
-          choices: AppSettings.INTERACTION_ACTIVITY_CHOICES,
+          autocomplete: true,
         },
         {
           name: AppSettings.INTERACTION_LOCATION_ID,
@@ -89,6 +67,22 @@ async function setCommands(client: Client) {
             CommandLocalizations.LOOKING_FOR_TEAM_LOCATION_DESCRIPTION,
           required: false,
           type: ApplicationCommandOptionType.String,
+        },
+        {
+          name: AppSettings.INTERACTION_WHEN_ID,
+          description:
+            CommandLocalizations.LOOKING_FOR_TEAM_WHEN_DESCRIPTION["en-US"],
+          required: false,
+          type: ApplicationCommandOptionType.String,
+          autocomplete: true,
+        },
+        {
+          name: AppSettings.INTERACTION_DURATION_ID,
+          description:
+            CommandLocalizations.LOOKING_FOR_TEAM_DURATION_DESCRIPTION["en-US"],
+          required: false,
+          type: ApplicationCommandOptionType.String,
+          autocomplete: true,
         },
         {
           name: AppSettings.INTERACTION_SPOTS_ID,
@@ -113,16 +107,6 @@ async function setCommands(client: Client) {
           choices: AppSettings.INTERACTION_GAME_MODE_CHOICES,
         },
         {
-          name: AppSettings.INTERACTION_WHEN_ID,
-          description:
-            CommandLocalizations.LOOKING_FOR_TEAM_WHEN_DESCRIPTION["en-US"],
-          description_localizations:
-            CommandLocalizations.LOOKING_FOR_TEAM_WHEN_DESCRIPTION,
-          required: false,
-          type: ApplicationCommandOptionType.Number,
-          min_value: 0,
-        },
-        {
           name: AppSettings.INTERACTION_EXTRA_ID,
           description:
             CommandLocalizations.LOOKING_FOR_TEAM_EXTRA_DESCRIPTION["en-US"],
@@ -130,6 +114,39 @@ async function setCommands(client: Client) {
             CommandLocalizations.LOOKING_FOR_TEAM_EXTRA_DESCRIPTION,
           required: false,
           type: ApplicationCommandOptionType.String,
+        },
+        {
+          name: AppSettings.INTERACTION_SUB_ACTIVITY_ID,
+          description: AppSettings.INTERACTION_SUB_ACTIVITY_DESC,
+          required: false,
+          type: ApplicationCommandOptionType.String,
+          autocomplete: true,
+        },
+        {
+          name: AppSettings.INTERACTION_DIFFICULTY_ID,
+          description: AppSettings.INTERACTION_DIFFICULTY_DESC,
+          required: false,
+          type: ApplicationCommandOptionType.String,
+          choices: AppSettings.INTERACTION_DIFFICULTY_CHOICES,
+        },
+        {
+          name: AppSettings.INTERACTION_GAME_VERSION_ID,
+          description:
+            CommandLocalizations.LOOKING_FOR_TEAM_GAME_VERSION_DESCRIPTION[
+              "en-US"
+            ],
+          description_localizations:
+            CommandLocalizations.LOOKING_FOR_TEAM_GAME_VERSION_DESCRIPTION,
+          required: false,
+          type: ApplicationCommandOptionType.String,
+          choices: AppSettings.INTERACTION_GAME_VERSION_CHOICES,
+        },
+        {
+          name: AppSettings.INTERACTION_WING_COLONIZATION_PROJECT_ID,
+          description: AppSettings.INTERACTION_WING_COLONIZATION_PROJECT_DESC,
+          required: false,
+          type: ApplicationCommandOptionType.String,
+          autocomplete: true,
         },
       ],
     },
@@ -228,6 +245,7 @@ async function setCommands(client: Client) {
           required: true,
           type: ApplicationCommandOptionType.String,
           max_length: 80,
+          autocomplete: true,
         },
       ],
     },
@@ -244,6 +262,7 @@ async function setCommands(client: Client) {
           required: true,
           type: ApplicationCommandOptionType.String,
           max_length: 80,
+          autocomplete: true,
         },
       ],
     },
@@ -306,6 +325,7 @@ async function setCommands(client: Client) {
           required: true,
           type: ApplicationCommandOptionType.String,
           max_length: 80,
+          autocomplete: true,
         },
       ],
     },
@@ -322,6 +342,7 @@ async function setCommands(client: Client) {
           required: true,
           type: ApplicationCommandOptionType.String,
           max_length: 80,
+          autocomplete: true,
         },
       ],
     },
@@ -338,6 +359,7 @@ async function setCommands(client: Client) {
             AppSettings.INTERACTION_COLONIZATION_UPDATE_PROJECT_NAME_DESC,
           required: true,
           type: ApplicationCommandOptionType.String,
+          autocomplete: true,
         },
         {
           name: AppSettings.INTERACTION_COLONIZATION_SYSTEM_NAME_ID,
@@ -424,6 +446,15 @@ async function setCommands(client: Client) {
         CommandLocalizations.ELITE_SERVER_TICK_INFO_DESCRIPTION["en-US"],
       description_localizations:
         CommandLocalizations.ELITE_SERVER_TICK_INFO_DESCRIPTION,
+      options: [
+        {
+          name: AppSettings.INTERACTION_SYSTEM_NAME_ID,
+          description: AppSettings.INTERACTION_TICK_SYSTEM_NAME_DESC,
+          required: false,
+          type: ApplicationCommandOptionType.String,
+          autocomplete: true,
+        },
+      ],
     },
     {
       name: AppSettings.BOT_SYSTEM_TRAFFIC_COMMAND_NAME,

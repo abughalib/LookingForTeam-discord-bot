@@ -9,7 +9,8 @@ async function defaultReply(interaction: CommandInteraction) {
   // Reply with default message
   await interaction
     .reply({
-      content: "Command Not Found",
+      content:
+        "Sorry, I didn't recognize that command. Try `/winghelp` to see what I can do.",
       flags: MessageFlags.Ephemeral,
     })
     .catch((err) => {

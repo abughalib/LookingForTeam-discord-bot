@@ -63,21 +63,27 @@ class EDSM {
   // Elite Dangerous system Traffic info with Breakdown by ships
   async getSystemTrafficInfo(
     systemName: string,
+    timeoutMs: number = AppSettings.DEFAULT_HTTP_TIMEOUT_MS,
   ): Promise<SystemTrafficInfo | null> {
     const url = `${AppSettings.BOT_SYSTEM_TRAFFIC_FETCH_URL}?systemName=${encodeURIComponent(systemName)}`;
     const data = await EDSM.fetchJson<SystemTrafficInfo>(
       url,
       `traffic (${systemName})`,
+      timeoutMs,
     );
     if (!data || !data.name) return null;
     return data;
   }
 
-  async getSystemDeath(systemName: string): Promise<SystemDeath | null> {
+  async getSystemDeath(
+    systemName: string,
+    timeoutMs: number = AppSettings.DEFAULT_HTTP_TIMEOUT_MS,
+  ): Promise<SystemDeath | null> {
     const url = `${AppSettings.BOT_SYSTEM_DEATHS_INFO_FETCH_URL}?systemName=${encodeURIComponent(systemName)}`;
     const data = await EDSM.fetchJson<SystemDeath>(
       url,
       `death (${systemName})`,
+      timeoutMs,
     );
     if (!data || !data.name) return null;
     return data;

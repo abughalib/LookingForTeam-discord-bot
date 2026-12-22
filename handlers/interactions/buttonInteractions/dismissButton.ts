@@ -10,7 +10,7 @@ async function dismissButton(interaction: ButtonInteraction): Promise<void> {
   if (!metadata) {
     await interaction
       .reply({
-        content: "Cannot perform this action.",
+        content: "This message can no longer be closed automatically.",
         flags: MessageFlags.Ephemeral,
       })
       .catch((error) => {
@@ -22,7 +22,7 @@ async function dismissButton(interaction: ButtonInteraction): Promise<void> {
   if (metadata.user.id !== interaction.user.id) {
     await interaction
       .reply({
-        content: "Cannot perform this action.",
+        content: "Only the person who created this post can delete or close it.",
         flags: MessageFlags.Ephemeral,
       })
       .catch((error) => {

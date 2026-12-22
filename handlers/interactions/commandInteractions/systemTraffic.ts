@@ -1,4 +1,8 @@
-import { ChatInputCommandInteraction, CommandInteraction } from "discord.js";
+import {
+  ButtonStyle,
+  ChatInputCommandInteraction,
+  CommandInteraction,
+} from "discord.js";
 import {
   cacheSystemTraffic,
   getSystemTrafficFromCache,
@@ -27,7 +31,11 @@ async function systemTraffic(
     options.get(AppSettings.INTERACTION_SYSTEM_NAME_ID)?.value?.toString() ||
     AppSettings.DEFAULT_STAR_SYSTEM_NAME;
 
-  const dismissButton = new CreateButtons().createDismissButton();
+  const dismissButton = new CreateButtons().createDismissButton(
+    AppSettings.BUTTON_DISMISS_ID,
+    AppSettings.BUTTON_CLOSE_LABEL,
+    ButtonStyle.Secondary,
+  );
 
   await interaction.deferReply().catch((err) => {
     console.error("Error in System Traffic Info deferReply:", err);
@@ -38,7 +46,7 @@ async function systemTraffic(
   if (systemTrafficInfo === null) {
     await interaction
       .editReply({
-        content: "Cannot find Traffic Info",
+        content: `I couldn't find traffic info for **${systemName}** on EDSM. Please double-check the system name spelling.`,
         components: [dismissButton],
       })
       .catch((err) => {
@@ -50,7 +58,7 @@ async function systemTraffic(
   if (!systemTrafficInfo.breakdown || !systemTrafficInfo.traffic) {
     await interaction
       .editReply({
-        content: "No ship info is in EDSM for this system",
+        content: `EDSM doesn't have any ship traffic reports for **${systemName}** yet.`,
         components: [dismissButton],
       })
       .catch((err) => {

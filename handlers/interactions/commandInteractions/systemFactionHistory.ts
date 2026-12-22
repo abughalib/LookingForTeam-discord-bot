@@ -1,4 +1,5 @@
 import {
+  ButtonStyle,
   ChatInputCommandInteraction,
   CommandInteraction,
   MessageFlags,
@@ -42,7 +43,11 @@ async function systemfactionHistory(
     console.error("Error in System faction history deferReply:", err);
   });
 
-  const dismissButton = new CreateButtons().createDismissButton();
+  const dismissButton = new CreateButtons().createDismissButton(
+    AppSettings.BUTTON_DISMISS_ID,
+    AppSettings.BUTTON_CLOSE_LABEL,
+    ButtonStyle.Secondary,
+  );
   const edsm = new EDSM();
 
   const systemFactionInfo: SystemFactionInfo | null =
@@ -51,7 +56,7 @@ async function systemfactionHistory(
   if (!systemFactionInfo || !systemFactionInfo.factions) {
     await interaction
       .editReply({
-        content: `System ${systemName} not found`,
+        content: `I couldn't find **${systemName}** on EDSM. Please double-check the system name spelling.`,
         components: [dismissButton],
       })
       .catch((err) => {

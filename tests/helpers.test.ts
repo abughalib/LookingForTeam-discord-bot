@@ -2,10 +2,14 @@ import {
   calculateDistance,
   checkDurationValidation,
   DurationValidation,
+  findWingField,
+  formatHoursCompact,
   formatTimeFromSeconds,
   getEliteShipAndCount,
   normalizeProjectName,
   parseCachedJson,
+  parseFriendlyDurationToHours,
+  parseFriendlyWhenToHours,
   parseMentionUserIds,
   parseTimeLeft,
   removeEntry,
@@ -141,6 +145,63 @@ describe("utils/helpers", () => {
         ok: true,
       });
       expect(parseCachedJson("{bad json", "test")).toBeNull();
+    });
+  });
+
+  describe("parseFriendlyDurationToHours", () => {
+    it("parses explicit units unambiguously (fixes the 10m vs 10h trap)", () => {
+      expect(parseFriendlyDurationToHours("10m")).toBeCloseTo(10 / 60, 3);
+      expect(parseFriendlyDurationToHours("10 minutes")).toBeCloseTo(10 / 60, 3);
+      expect(parseFriendlyDurationToHours("30 min")).toBe(0.5);
+      expect(parseFriendlyDurationToHours("1h")).toBe(1);
+      expect(parseFriendlyDurationToHours("1h 30m")).toBe(1.5);
+      expect(parseFriendlyDurationToHours("1 hour 30 minutes")).toBe(1.5);
+      expect(parseFriendlyDurationToHours("2.5h")).toBe(2.5);
+      expect(parseFriendlyDurationToHours("in 45m")).toBe(0.75);
+    });
+
+    it("keeps bare-number compatibility and rejects nonsense", () => {
+      expect(parseFriendlyDurationToHours("2")).toBe(2);
+      expect(parseFriendlyDurationToHours("10")).toBe(10);
+      expect(parseFriendlyDurationToHours("30")).toBe(0.5);
+      expect(parseFriendlyDurationToHours("2h banana")).toBeNull();
+      expect(parseFriendlyDurationToHours("soon")).toBeNull();
+      expect(parseFriendlyDurationToHours("")).toBeNull();
+    });
+  });
+
+  describe("parseFriendlyWhenToHours", () => {
+    it("treats now / asap / 0 / empty as immediate", () => {
+      expect(parseFriendlyWhenToHours("")).toBe(0);
+      expect(parseFriendlyWhenToHours("now")).toBe(0);
+      expect(parseFriendlyWhenToHours("ASAP")).toBe(0);
+      expect(parseFriendlyWhenToHours("0")).toBe(0);
+    });
+
+    it("parses UTC clock times and rolls past times to next day", () => {
+      const base = Date.UTC(2026, 11, 22, 18, 0, 0);
+      expect(parseFriendlyWhenToHours("20:00 UTC", base)).toBe(2);
+      expect(parseFriendlyWhenToHours("19:30z", base)).toBe(1.5);
+      expect(parseFriendlyWhenToHours("17:00 UTC", base)).toBe(23);
+      expect(parseFriendlyWhenToHours("25:00 UTC", base)).toBeNull();
+    });
+  });
+
+  describe("formatHoursCompact & findWingField", () => {
+    it("formats hours compactly and matches both new and legacy embed labels", () => {
+      expect(formatHoursCompact(0)).toBe("Now");
+      expect(formatHoursCompact(0.5)).toBe("30m");
+      expect(formatHoursCompact(1.5)).toBe("1h 30m");
+      expect(formatHoursCompact(2)).toBe("2h");
+
+      const legacyFields = [
+        { name: "Number of Space in Wing/Team Available", value: "3" },
+      ];
+      expect(
+        findWingField(legacyFields, "Open Spots", [
+          "Number of Space in Wing/Team Available",
+        ])?.value,
+      ).toBe("3");
     });
   });
 });

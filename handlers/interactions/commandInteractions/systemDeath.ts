@@ -1,4 +1,8 @@
-import { ChatInputCommandInteraction, CommandInteraction } from "discord.js";
+import {
+  ButtonStyle,
+  ChatInputCommandInteraction,
+  CommandInteraction,
+} from "discord.js";
 import EDSM from "../../../utils/edsm";
 import { AppSettings } from "../../../utils/settings";
 import embedMessage from "../../embeded_message";
@@ -17,7 +21,11 @@ async function systemDeath(
     options.get(AppSettings.INTERACTION_SYSTEM_NAME_ID)?.value?.toString() ||
     AppSettings.DEFAULT_STAR_SYSTEM_NAME;
 
-  const dismissButton = new CreateButtons().createDismissButton();
+  const dismissButton = new CreateButtons().createDismissButton(
+    AppSettings.BUTTON_DISMISS_ID,
+    AppSettings.BUTTON_CLOSE_LABEL,
+    ButtonStyle.Secondary,
+  );
 
   await interaction.deferReply().catch((err) => {
     console.error("Error in System Death Info deferReply:", err);
@@ -29,7 +37,7 @@ async function systemDeath(
   if (!deathInfo || !deathInfo.deaths) {
     await interaction
       .editReply({
-        content: "Cannot find system Death Info!",
+        content: `I couldn't find death reports for **${systemName}** on EDSM. Please double-check the system name spelling.`,
         components: [dismissButton],
       })
       .catch((err) => {

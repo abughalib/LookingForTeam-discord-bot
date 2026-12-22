@@ -167,6 +167,145 @@ function parseCachedJson<T>(raw: string, label: string): T | null {
   }
 }
 
+/**
+ * Finds a wing embed field by its current label or any legacy label
+ * (so buttons on posts created before an update keep working).
+ */
+function findWingField<T extends { name: string; value: string }>(
+  fields: readonly T[],
+  currentName: string,
+  legacyNames: readonly string[] = [],
+): T | undefined {
+  return fields.find(
+    (field) =>
+      field.name === currentName || legacyNames.includes(field.name),
+  );
+}
+
+const DURATION_UNIT_REGEX =
+  /(\d+(?:\.\d+)?)\s*(weeks|week|wks|wk|w|days|day|d|hours|hour|hrs|hr|h|minutes|minute|mins|min|m)/gi;
+
+const UTC_CLOCK_REGEX = /^(\d{1,2}):(\d{2})\s*(?:utc|gmt|z|gt)$/i;
+
+/**
+ * Parses a human-friendly duration string into hours.
+ * Examples:
+ * - "30m", "30 minutes", "45 mins" -> 0.5, 0.75
+ * - "1h", "2 hours", "1.5h" -> 1, 2, 1.5
+ * - "1h 30m", "1 hour 30 minutes" -> 1.5
+ * - bare number fallback: <= 10 is hours, > 10 is minutes
+ * Returns null if the text cannot be understood or is negative.
+ */
+function parseFriendlyDurationToHours(raw: string): number | null {
+  const cleaned = raw.trim().toLowerCase().replace(/^in\s+/, "").replace(/\s+from\s+now$/, "");
+  if (!cleaned) return null;
+
+  // Bare number (legacy convenience: <= 10 hours, > 10 minutes)
+  if (/^\d+(?:\.\d+)?$/.test(cleaned)) {
+    const num = Number(cleaned);
+    if (!Number.isFinite(num) || num < 0) return null;
+    const rounded = Number(num.toFixed(2));
+    return rounded > AppSettings.MAXIMUM_HOURS_TEAM ? rounded / 60 : rounded;
+  }
+
+  let totalHours = 0;
+  let matchedAnything = false;
+  let leftover = cleaned;
+
+  DURATION_UNIT_REGEX.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = DURATION_UNIT_REGEX.exec(cleaned)) !== null) {
+    const value = Number(match[1]);
+    if (!Number.isFinite(value) || value < 0) return null;
+
+    const unit = match[2];
+    if (unit.startsWith("w")) {
+      totalHours += value * 7 * 24;
+    } else if (unit.startsWith("d")) {
+      totalHours += value * 24;
+    } else if (unit.startsWith("h")) {
+      totalHours += value;
+    } else {
+      totalHours += value / 60;
+    }
+    matchedAnything = true;
+    leftover = leftover.replace(match[0], "");
+  }
+
+  // Reject junk like "2h banana"
+  const remaining = leftover.replace(/\band\b|,|\s+/g, "");
+  if (!matchedAnything || remaining.length > 0) {
+    return null;
+  }
+
+  return Number(totalHours.toFixed(4));
+}
+
+/**
+ * Parses a human-friendly "when to start" input into hours from now.
+ * Supports:
+ * - "now", "asap", "right now", "0", "" -> 0
+ * - Relative times: "15m", "in 30 minutes", "1h 30m", "2 hours"
+ * - UTC / Game Time clocks: "18:30 UTC", "20:00z" (rolls to next day if passed)
+ * - Bare numbers (legacy: <= 10 hours, > 10 minutes)
+ * Returns null if the input cannot be understood.
+ */
+function parseFriendlyWhenToHours(
+  raw: string,
+  nowMs: number = Date.now(),
+): number | null {
+  const cleaned = raw.trim().toLowerCase();
+  if (
+    !cleaned ||
+    cleaned === "now" ||
+    cleaned === "asap" ||
+    cleaned === "right now" ||
+    cleaned === "immediately" ||
+    cleaned === "0"
+  ) {
+    return 0;
+  }
+
+  const utcMatch = UTC_CLOCK_REGEX.exec(cleaned);
+  if (utcMatch) {
+    const hour = Number(utcMatch[1]);
+    const minute = Number(utcMatch[2]);
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+      return null;
+    }
+
+    const now = new Date(nowMs);
+    let targetMs = Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate(),
+      hour,
+      minute,
+      0,
+      0,
+    );
+    if (targetMs <= nowMs) {
+      targetMs += 24 * 60 * 60 * 1000;
+    }
+    return Number(((targetMs - nowMs) / (60 * 60 * 1000)).toFixed(4));
+  }
+
+  return parseFriendlyDurationToHours(cleaned);
+}
+
+/**
+ * Formats a duration in hours into a concise gamer-friendly phrase (e.g. "1h 30m").
+ */
+function formatHoursCompact(hours: number): string {
+  const totalMinutes = Math.round(hours * 60);
+  if (totalMinutes <= 0) return "Now";
+  const hrs = Math.floor(totalMinutes / 60);
+  const mins = totalMinutes % 60;
+  if (hrs > 0 && mins > 0) return `${hrs}h ${mins}m`;
+  if (hrs > 0) return `${hrs}h`;
+  return `${mins}m`;
+}
+
 export {
   getEliteShipAndCount,
   removeEntry,
@@ -178,4 +317,8 @@ export {
   formatTimeFromSeconds,
   parseMentionUserIds,
   parseCachedJson,
+  findWingField,
+  parseFriendlyDurationToHours,
+  parseFriendlyWhenToHours,
+  formatHoursCompact,
 };

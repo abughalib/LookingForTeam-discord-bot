@@ -5,7 +5,7 @@ import {
   MessageFlags,
 } from "discord.js";
 import { cloneWingEmbed } from "../../../utils/embedUtils";
-import { parseMentionUserIds } from "../../../utils/helpers";
+import { findWingField, parseMentionUserIds } from "../../../utils/helpers";
 import { AppSettings } from "../../../utils/settings";
 import CreateButtons from "../utils/createButtons";
 import deleteInteraction from "../utils/deleteInteractions";
@@ -38,7 +38,7 @@ async function acceptOrReject(interaction: ButtonInteraction): Promise<void> {
   if (!originalMessage || !originalMessage.interactionMetadata) {
     await interaction
       .reply({
-        content: "Original Message not Found.",
+        content: "The original team post was deleted or has already ended.",
         flags: MessageFlags.Ephemeral,
       })
       .catch((error) => {
@@ -55,7 +55,7 @@ async function acceptOrReject(interaction: ButtonInteraction): Promise<void> {
   if (!requesterUser) {
     await interaction
       .reply({
-        content: "Could not identify the requesting player.",
+        content: "Could not identify the player who asked to join.",
         flags: MessageFlags.Ephemeral,
       })
       .catch((error) => {
@@ -69,7 +69,7 @@ async function acceptOrReject(interaction: ButtonInteraction): Promise<void> {
       await interaction
         .reply({
           flags: MessageFlags.Ephemeral,
-          content: "You cannot perform this action.",
+          content: "Only the team leader can accept join requests.",
         })
         .catch((error) => {
           console.error("When non-leader clicks accept:", error);
@@ -82,7 +82,7 @@ async function acceptOrReject(interaction: ButtonInteraction): Promise<void> {
     if (!originalEmbed || !fields) {
       await interaction
         .reply({
-          content: "Cannot find original message content.",
+          content: "Couldn't read the original team post.",
           flags: MessageFlags.Ephemeral,
         })
         .catch((error) => {
@@ -95,12 +95,21 @@ async function acceptOrReject(interaction: ButtonInteraction): Promise<void> {
       console.error("Error deferring accept reply:", error);
     });
 
-    const spotsField = fields.find(
-      (f) => f.name === AppSettings.WING_FIELD_SPOTS,
+    const spotsField = findWingField(
+      fields,
+      AppSettings.WING_FIELD_SPOTS,
+      AppSettings.LEGACY_WING_FIELD_SPOTS,
     );
-    const joinedField = fields.find(
-      (f) => f.name === AppSettings.WING_FIELD_PLAYERS_JOINED,
+    const joinedField = findWingField(
+      fields,
+      AppSettings.WING_FIELD_PLAYERS_JOINED,
     );
+    const locationField = findWingField(
+      fields,
+      AppSettings.WING_FIELD_LOCATION,
+      AppSettings.LEGACY_WING_FIELD_LOCATION,
+    );
+    const gameModeField = findWingField(fields, AppSettings.WING_FIELD_GAME_MODE);
 
     const currentSpots = spotsField ? parseInt(spotsField.value, 10) : 0;
     const joinedIds = joinedField ? parseMentionUserIds(joinedField.value) : [];
@@ -108,7 +117,7 @@ async function acceptOrReject(interaction: ButtonInteraction): Promise<void> {
     if (joinedIds.includes(requesterUser.id)) {
       await interaction
         .editReply({
-          content: `<@${requesterUser.id}> is already in the team.`,
+          content: `<@${requesterUser.id}> is already on the team.`,
         })
         .catch((error) => console.error(error));
       await deleteMessage(interaction.message);
@@ -119,7 +128,7 @@ async function acceptOrReject(interaction: ButtonInteraction): Promise<void> {
     if (!Number.isFinite(currentSpots) || currentSpots <= 0) {
       await interaction
         .editReply({
-          content: "Sorry, the team is already full.",
+          content: "Sorry, this team is already full.",
         })
         .catch((error) => console.error(error));
       await deleteMessage(interaction.message);
@@ -128,10 +137,10 @@ async function acceptOrReject(interaction: ButtonInteraction): Promise<void> {
     }
 
     const newFields: APIEmbedField[] = fields.map((field) => {
-      if (field.name === AppSettings.WING_FIELD_SPOTS) {
+      if (field === spotsField) {
         return { ...field, value: String(currentSpots - 1) };
       }
-      if (field.name === AppSettings.WING_FIELD_PLAYERS_JOINED) {
+      if (field === joinedField) {
         const existingValue =
           field.value && field.value !== "None" ? `${field.value}\n` : "";
         return { ...field, value: `${existingValue}<@${requesterUser.id}>` };
@@ -147,11 +156,18 @@ async function acceptOrReject(interaction: ButtonInteraction): Promise<void> {
       AppSettings.BUTTON_DELETE_ACCEPT_MESSAGE_LABEL,
     );
 
+    const locationNote = locationField?.value
+      ? `\n**Location:** ${locationField.value}`
+      : "";
+    const modeNote = gameModeField?.value
+      ? ` • **Mode:** ${gameModeField.value}`
+      : "";
+
     await interaction
       .editReply({
         content:
-          `<@${requesterUser.id}>, your request is accepted!\n` +
-          `Make sure you have <@${leaderId}> as your in-game friend.`,
+          `<@${requesterUser.id}>, you're in! 🎉\n` +
+          `Add <@${leaderId}> as a friend in-game to wing up.${locationNote}${modeNote}`,
         components: [dismissButton],
       })
       .catch((error) => {
@@ -175,7 +191,7 @@ async function acceptOrReject(interaction: ButtonInteraction): Promise<void> {
       interaction.user.id === requesterUser.id
     ) {
       await interaction
-        .editReply({ content: "Request Cancelled." })
+        .editReply({ content: "Request cancelled." })
         .catch((error) => {
           console.error("Reject request reply failed:", error);
         });
@@ -183,7 +199,10 @@ async function acceptOrReject(interaction: ButtonInteraction): Promise<void> {
       deleteInteraction(interaction, AppSettings.ERROR_MESSAGE_DISMISS_TIMEOUT);
     } else {
       await interaction
-        .editReply({ content: "You cannot perform this action." })
+        .editReply({
+          content:
+            "Only the team leader or the player who asked to join can cancel this request.",
+        })
         .catch((error) => {
           console.error("Reject request by non-listed user:", error);
         });

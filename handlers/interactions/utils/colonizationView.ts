@@ -213,10 +213,19 @@ export async function buildColonizationListResponse(
     await queryColonizationProjects(page, PAGE_SIZE, filters);
 
   if (activeProjects.length === 0) {
+    const hasFilters = Boolean(
+      filters.projectName ||
+        filters.systemName ||
+        filters.architect ||
+        filters.starPortType ||
+        filters.isPrimaryPort !== undefined,
+    );
     const baseMessage =
       page > 1
         ? "No more colonization projects found."
-        : "No active colonization projects found.";
+        : hasFilters
+          ? "No active colonization projects matched your filters. Try clearing a filter or run `/colonization_list` with no options."
+          : "No active colonization projects yet. Use `/colonization_add` to add the first one!";
     return {
       empty: true,
       content: warningMessage ? `${warningMessage}\n\n${baseMessage}` : baseMessage,

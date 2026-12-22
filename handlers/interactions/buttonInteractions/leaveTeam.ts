@@ -4,7 +4,7 @@ import {
   MessageFlags,
 } from "discord.js";
 import { cloneWingEmbed } from "../../../utils/embedUtils";
-import { parseMentionUserIds } from "../../../utils/helpers";
+import { findWingField, parseMentionUserIds } from "../../../utils/helpers";
 import { AppSettings } from "../../../utils/settings";
 
 /**
@@ -45,8 +45,14 @@ async function leaveTeam(interaction: ButtonInteraction): Promise<void> {
     return;
   }
 
-  const joinedField = fields.find(
-    (f) => f.name === AppSettings.WING_FIELD_PLAYERS_JOINED,
+  const joinedField = findWingField(
+    fields,
+    AppSettings.WING_FIELD_PLAYERS_JOINED,
+  );
+  const spotsField = findWingField(
+    fields,
+    AppSettings.WING_FIELD_SPOTS,
+    AppSettings.LEGACY_WING_FIELD_SPOTS,
   );
   const currentPlayerIds = joinedField
     ? parseMentionUserIds(joinedField.value)
@@ -54,7 +60,7 @@ async function leaveTeam(interaction: ButtonInteraction): Promise<void> {
 
   if (!currentPlayerIds.includes(interaction.user.id)) {
     await interaction
-      .editReply({ content: "You're not in the Team." })
+      .editReply({ content: "You aren't on this team right now." })
       .catch((error) => console.error(error));
     return;
   }
@@ -68,12 +74,12 @@ async function leaveTeam(interaction: ButtonInteraction): Promise<void> {
       : "None";
 
   const newFields: APIEmbedField[] = fields.map((field) => {
-    if (field.name === AppSettings.WING_FIELD_SPOTS) {
+    if (field === spotsField) {
       const currentSpots = parseInt(field.value, 10);
       const nextSpots = Number.isFinite(currentSpots) ? currentSpots + 1 : 1;
       return { ...field, value: String(nextSpots) };
     }
-    if (field.name === AppSettings.WING_FIELD_PLAYERS_JOINED) {
+    if (field === joinedField) {
       return { ...field, value: updatedPlayersValue };
     }
     return { ...field };
@@ -88,7 +94,7 @@ async function leaveTeam(interaction: ButtonInteraction): Promise<void> {
     });
 
   await interaction
-    .editReply({ content: "You left the Team." })
+    .editReply({ content: "You left the team and opened your spot back up." })
     .catch((error) => {
       console.error("Failed to edit leaveTeam reply:", error);
     });

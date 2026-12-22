@@ -7,7 +7,7 @@ interface InfluenceDataset {
   fill: boolean;
   pointRadius: number;
   borderWidth: number;
-  lineTension: number;
+  tension: number;
   spanGaps: boolean;
 }
 
@@ -122,7 +122,7 @@ async function createInfluenceChart(
       data: series,
       fill: false,
       pointRadius: 2,
-      lineTension: 0.4,
+      tension: 0.4,
       borderWidth: 1,
       spanGaps: true,
     });
@@ -134,6 +134,7 @@ async function createInfluenceChart(
 
   try {
     const quickChart = new QuickChart();
+    quickChart.setVersion("4");
     quickChart.setConfig({
       type: "line",
       data: {
@@ -141,9 +142,11 @@ async function createInfluenceChart(
         datasets,
       },
       options: {
-        legend: {
-          position: "bottom",
-          align: "start",
+        plugins: {
+          legend: {
+            position: "bottom",
+            align: "start",
+          },
         },
       },
     });

@@ -5,19 +5,20 @@ import {
   ButtonStyle,
   MessageFlags,
 } from "discord.js";
-import { parseMentionUserIds } from "../../../utils/helpers";
+import { findWingField, parseMentionUserIds } from "../../../utils/helpers";
 import { AppSettings } from "../../../utils/settings";
 import deleteInteraction from "../utils/deleteInteractions";
 
 /**
- * Handles the "Request Team Invite" button on a `/wing` embed.
+ * Handles the "Join Team" button on a `/wing` embed.
  */
 async function joinButton(interaction: ButtonInteraction): Promise<void> {
   const metadata = interaction.message.interactionMetadata;
   if (!metadata) {
     await interaction
       .reply({
-        content: "Cannot perform this action.",
+        content:
+          "This team post has expired or could not be found. Please ask the leader to post a new one.",
         flags: MessageFlags.Ephemeral,
       })
       .catch((error) => {
@@ -30,7 +31,8 @@ async function joinButton(interaction: ButtonInteraction): Promise<void> {
   if (leaderUser.id === interaction.user.id) {
     await interaction
       .reply({
-        content: "You want to invite yourself in?",
+        content:
+          "You're already the leader of this team! Wait for other players to click **Join Team**.",
         flags: MessageFlags.Ephemeral,
       })
       .catch((error) => {
@@ -43,7 +45,8 @@ async function joinButton(interaction: ButtonInteraction): Promise<void> {
   if (!fields) {
     await interaction
       .reply({
-        content: "Undefined Team Invite.",
+        content:
+          "Couldn't read this team post. Please ask the leader to post a new one.",
         flags: MessageFlags.Ephemeral,
       })
       .catch((error) => {
@@ -52,22 +55,21 @@ async function joinButton(interaction: ButtonInteraction): Promise<void> {
     return;
   }
 
-  let spots = 0;
-  let joinedPlayersValue = "";
+  const spotsField = findWingField(
+    fields,
+    AppSettings.WING_FIELD_SPOTS,
+    AppSettings.LEGACY_WING_FIELD_SPOTS,
+  );
+  const joinedField = findWingField(fields, AppSettings.WING_FIELD_PLAYERS_JOINED);
 
-  for (const field of fields) {
-    if (field.name === AppSettings.WING_FIELD_SPOTS) {
-      spots = parseInt(field.value, 10);
-    } else if (field.name === AppSettings.WING_FIELD_PLAYERS_JOINED) {
-      joinedPlayersValue = field.value;
-    }
-  }
+  const spots = spotsField ? parseInt(spotsField.value, 10) : 0;
+  const joinedPlayersValue = joinedField?.value ?? "";
 
   const joinedUserIds = parseMentionUserIds(joinedPlayersValue);
   if (joinedUserIds.includes(interaction.user.id)) {
     await interaction
       .reply({
-        content: "You're already in the Team.",
+        content: "You're already on this team!",
         flags: MessageFlags.Ephemeral,
       })
       .catch((error) => {
@@ -80,7 +82,7 @@ async function joinButton(interaction: ButtonInteraction): Promise<void> {
     await interaction
       .reply({
         flags: MessageFlags.Ephemeral,
-        content: "Sorry, but the team is already full.",
+        content: "Sorry, this team is full right now.",
       })
       .catch((error) => {
         console.error("When team is full:", error);
@@ -101,7 +103,7 @@ async function joinButton(interaction: ButtonInteraction): Promise<void> {
 
   await interaction
     .reply({
-      content: `Hey ${leaderUser}, ${interaction.user} is looking for a Team Invite`,
+      content: `Hey ${leaderUser}, ${interaction.user} would like to join your team!`,
       components: [buttons],
     })
     .catch((error) => {

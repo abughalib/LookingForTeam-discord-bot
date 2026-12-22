@@ -1,4 +1,5 @@
 import {
+  ButtonStyle,
   ChatInputCommandInteraction,
   CommandInteraction,
   EmbedBuilder,
@@ -25,7 +26,11 @@ async function systemFactionInfo(
     console.error("Error in System Faction deferReply:", err);
   });
 
-  const dismissButton = new CreateButtons().createDismissButton();
+  const dismissButton = new CreateButtons().createDismissButton(
+    AppSettings.BUTTON_DISMISS_ID,
+    AppSettings.BUTTON_CLOSE_LABEL,
+    ButtonStyle.Secondary,
+  );
   const edsm = new EDSM();
 
   const factionInfo: SystemFactionInfo | null =
@@ -34,7 +39,7 @@ async function systemFactionInfo(
   if (!factionInfo || !factionInfo.id) {
     await interaction
       .editReply({
-        content: `No System found with Name: ${systemName}`,
+        content: `I couldn't find **${systemName}** on EDSM. Please double-check the system name spelling.`,
         components: [dismissButton],
       })
       .catch((err) => {

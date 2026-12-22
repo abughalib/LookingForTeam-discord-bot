@@ -34,7 +34,8 @@ async function interactionCommandHandler(
     await interaction
       .reply({
         flags: MessageFlags.Ephemeral,
-        content: "Some internal error occurred. Please try again later.",
+        content:
+          "This command only works inside a Discord server (not in Direct Messages).",
       })
       .catch((err) => {
         console.error(err);

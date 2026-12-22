@@ -1,4 +1,5 @@
 import { Interaction, MessageFlags } from "discord.js";
+import interactionAutocompleteHandler from "./interactions/autocompleteInteraction";
 import interactionButtonHandler from "./interactions/buttonInteractions";
 import interactionCommandHandler from "./interactions/commandInteraction";
 
@@ -11,6 +12,8 @@ async function handleInteractions(interaction: Interaction): Promise<void> {
       await interactionCommandHandler(interaction);
     } else if (interaction.isButton()) {
       await interactionButtonHandler(interaction);
+    } else if (interaction.isAutocomplete()) {
+      await interactionAutocompleteHandler(interaction);
     }
   } catch (error) {
     console.error("Error handling interaction:", error);
