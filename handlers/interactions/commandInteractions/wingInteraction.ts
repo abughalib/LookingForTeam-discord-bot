@@ -76,11 +76,7 @@ async function wingInteraction(
       !isActivityAvailableOnPlatform(matchedActivity, platformValue),
   );
 
-  const activityName = rawActivity
-    ? unavailableOnConsole
-      ? AppSettings.DEFAULT_TEAM_ACTIVITY
-      : getActivityName(platformValue, rawActivity)
-    : AppSettings.DEFAULT_TEAM_ACTIVITY;
+  const activityName = getActivityName(platformValue, rawActivity ?? "");
 
   const effectiveActivity = unavailableOnConsole ? undefined : matchedActivity;
 
@@ -212,6 +208,10 @@ async function wingInteraction(
 
   const startEpoch = when === 0 ? null : getEpochTimeAfterHours(when);
   const endEpoch = getEpochTimeAfterHours(duration + when);
+  const roster = {
+    leaderId: interaction.user.id, capacity: spots + 1, expiresAt: new Date(endEpoch * 1000),
+    members: [], requests: [], closedAt: null,
+  };
 
   // Always clone headings so shared AppSettings.BOT_WING_FIELDS is never mutated
   const fieldHeadings = [...AppSettings.BOT_WING_FIELDS];
@@ -272,9 +272,8 @@ async function wingInteraction(
     );
   }
 
-  const title = getWingMessageTitle(platformValue);
   const embeddedMessage = embedMessage(
-    title,
+    `Elite Dangerous • ${platformName} • ${clampText(activityName, 100)}`,
     fieldHeadings,
     fieldValues,
     nickName,
@@ -288,21 +287,16 @@ async function wingInteraction(
     );
   }
 
-  embeddedMessage.addFields({
-    name: AppSettings.BOT_WING_DURATION_FIELD_NAME,
-    value: `<t:${endEpoch}:t> (<t:${endEpoch}:R>)`,
-  });
-  embeddedMessage.setFooter({
-    text: "Leader approval required",
-  });
+  embeddedMessage.setFooter({ text: "Join requests require creator approval" });
 
-  const message = await channel.send({ embeds: [embeddedMessage], allowedMentions: NO_WING_MENTIONS });
+  const card = wingCard(embeddedMessage, roster);
+  const message = await channel.send({ embeds: card.embeds, allowedMentions: card.allowedMentions });
   try {
-    const team = await createWing(
+    await createWing(
       { messageId: message.id, channelId: interaction.channelId, guildId: interaction.guildId },
-      interaction.user.id, spots + 1, new Date(endEpoch * 1000),
+      roster.leaderId, roster.capacity, roster.expiresAt,
     );
-    await message.edit(wingCard(embeddedMessage, team));
+    await message.edit({ components: card.components, allowedMentions: card.allowedMentions });
   } catch (error) {
     try {
       await message.delete();
