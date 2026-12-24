@@ -172,7 +172,7 @@ This project is created with:
 
 # Features
 
-- Post a team with `/wing platform:…`. **Join** requests a spot, **Requests** opens the creator's private approval queue, and **Leave** cancels a request or frees a spot. The creator or a moderator with **Manage Messages** can close the wing. After upgrading, repost active wings: older cards cannot safely be joined or updated.
+- Post a team with `/wing platform:…`. **Join** requests a spot, **Requests** opens the creator's private approval queue, and **Leave** cancels a request or frees a spot. The bot tries to DM approved players with a link to the card; **Join** or **Check status** also shows their membership privately. The creator or a moderator with **Manage Messages** can close the wing. After upgrading, repost active wings: older cards cannot safely be joined or updated.
 - Non-blocking `/wing` enrichments: link active `colonization_project` entries (auto-filling system & RavenColonial link), cached EDSM `System Intel` for hotspot activities, and cached `Last BGS Tick` for BGS/Powerplay/Squadron wings.
 - Auto Message Delete when team expires (even after Discord's 15-minute webhook token expires).
 - System Faction Info & History Chart, Traffic (with 25-field capping), Death Info, and Last Server Tick.

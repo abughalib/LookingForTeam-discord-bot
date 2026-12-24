@@ -10,8 +10,8 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "test:unit": "jest --testPathPatterns=\"(database(\\.simple|\\.filters)?|system-info-cache|helpers|influenceChart|wingHelpers|colonizationView|embedUtils|activities|autocomplete|edServerTick|tickChart)\\.test\\.ts$\"",
-    "test:integration": "jest --testPathPatterns=\"(comprehensive|integration\\.simple)\\.test\\.ts$\""
+    "test:unit": "jest --testPathPatterns=\"(database(\\.simple|\\.filters)?|system-info-cache|helpers|influenceChart|wing(Helpers|Card|Buttons)|colonizationView|embedUtils|activities|autocomplete|edServerTick|tickChart)\\.test\\.ts$\"",
+    "test:integration": "jest --testPathPatterns=\"(comprehensive|integration\\.simple|wingStore)\\.test\\.ts$\""
   },
   "repository": {
     "type": "git",

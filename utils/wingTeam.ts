@@ -23,7 +23,7 @@ export type WingAction =
 
 export type WingResult =
   | { changed: false; message: string }
-  | { changed: true; roster: WingRoster; message: string; redraw: boolean };
+  | { changed: true; roster: WingRoster; message: string; redraw: boolean; approvedUser?: string };
 
 export function applyWingAction(team: WingRoster, action: WingAction, now: Date): WingResult {
   const status = wingStatus(team, now);
@@ -32,7 +32,8 @@ export function applyWingAction(team: WingRoster, action: WingAction, now: Date)
     patch: Partial<WingRoster>,
     message: string,
     redraw = false,
-  ): WingResult => ({ changed: true, roster: { ...team, ...patch }, message, redraw });
+    approvedUser?: string,
+  ): WingResult => ({ changed: true, roster: { ...team, ...patch }, message, redraw, approvedUser });
   if (status === "CLOSED" || status === "EXPIRED") {
     return no(`This wing is ${status.toLowerCase()}.`);
   }
@@ -62,7 +63,7 @@ export function applyWingAction(team: WingRoster, action: WingAction, now: Date)
       const requests = team.requests.filter(({ id }) => id !== request.id);
       if (action.kind === "decline") return yes({ requests }, "Request declined.", true);
       if (status === "FULL") return no("This wing is full. No changes were made.");
-      return yes({ requests, members: [...team.members, request.userId] }, "Player added to the wing.", true);
+      return yes({ requests, members: [...team.members, request.userId] }, "Player added to the wing.", true, request.userId);
     }
     case "close":
       if (actor !== team.leaderId && !action.canModerate) {

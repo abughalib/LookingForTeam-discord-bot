@@ -3,17 +3,20 @@ import {
   ButtonBuilder,
   ButtonInteraction,
   ButtonStyle,
+  DiscordAPIError,
   EmbedBuilder,
   MessageFlags,
   PermissionFlagsBits,
+  RESTJSONErrorCodes,
 } from "discord.js";
 import { changeWing, getWing } from "../../../utils/wingStore";
 import { WingAction, wingStatus } from "../../../utils/wingTeam";
 import { NO_WING_MENTIONS, wingCard } from "../utils/wingCard";
 
+type ReviewRoute = { kind: "accept" | "decline"; messageId: string; requestId: string };
 type Route =
   | { kind: "join" | "leave" | "close" | "requests" }
-  | { kind: "accept" | "decline"; messageId: string; requestId: string };
+  | ReviewRoute;
 
 function routeWingButton(customId: string): Route | null {
   switch (customId) {
@@ -27,11 +30,83 @@ function routeWingButton(customId: string): Route | null {
   return { kind: match[1] === "accept" ? "accept" : "decline", messageId: match[2], requestId: match[3] };
 }
 
+type WingKey = Parameters<typeof getWing>[0];
+
+async function showRequests(interaction: ButtonInteraction, key: WingKey, outcome?: string) {
+  const team = await getWing(key);
+  const components: ActionRowBuilder<ButtonBuilder>[] = [];
+  let content = "This wing is no longer available.";
+  if (team && team.leaderId !== interaction.user.id) {
+    content = "Only the wing creator can review requests.";
+  } else if (team) {
+    const status = wingStatus(team, new Date());
+    const requester = team.requests[0];
+    if (status === "CLOSED" || status === "EXPIRED") {
+      content = `This wing is ${status.toLowerCase()}.`;
+    } else if (!requester) {
+      content = "No pending requests.";
+    } else {
+      content = `**${team.requests.length} pending** · <@${requester.userId}> wants to join.`;
+      if (status === "FULL") content += " The wing is full.";
+      components.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder().setCustomId(`wing:accept:${key.messageId}:${requester.id}`)
+          .setLabel("Accept").setStyle(ButtonStyle.Success).setDisabled(status === "FULL"),
+        new ButtonBuilder().setCustomId(`wing:decline:${key.messageId}:${requester.id}`)
+          .setLabel("Decline").setStyle(ButtonStyle.Secondary),
+      ));
+    }
+  }
+  await interaction.editReply({
+    content: outcome ? `${outcome}\n\n${content}` : content,
+    components,
+    allowedMentions: NO_WING_MENTIONS,
+  });
+}
+
+async function refreshCard(interaction: ButtonInteraction, key: WingKey) {
+  const message = interaction.message.id === key.messageId
+    ? interaction.message
+    : await interaction.channel?.messages.fetch({ message: key.messageId, force: true });
+  const embed = message?.embeds[0];
+  if (!message || !embed) throw new Error("Wing card unavailable");
+  // Re-render when another mutation committed while Discord was editing the card.
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const team = await getWing(key);
+    if (!team) throw new Error("Wing record unavailable");
+    await message.edit(wingCard(new EmbedBuilder(embed.data), team));
+    if ((await getWing(key))?.revision === team.revision) return;
+  }
+  throw new Error("Wing card changed repeatedly during refresh");
+}
+
+async function notifyApprovedPlayer(interaction: ButtonInteraction, key: WingKey, userId: string) {
+  try {
+    await interaction.client.users.send(userId, {
+      content: `Your wing request was accepted! Open the [team card](https://discord.com/channels/${key.guildId}/${key.channelId}/${key.messageId}) to see who to add in-game.`,
+      allowedMentions: NO_WING_MENTIONS,
+    });
+    return "";
+  } catch (error) {
+    if (!(error instanceof DiscordAPIError) ||
+      (error.code !== RESTJSONErrorCodes.CannotSendMessagesToThisUser &&
+        error.code !== RESTJSONErrorCodes.CannotSendMessagesToThisUserDueToHavingNoMutualGuilds)) {
+      console.warn(`Could not send approval notification for wing ${key.messageId}:`, error);
+    }
+    return " I couldn't DM them; they can check their status on the card.";
+  }
+}
+
 export default async function handleWingButton(interaction: ButtonInteraction) {
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const reply = (content: string) => interaction.editReply({ content, allowedMentions: NO_WING_MENTIONS });
   const route = routeWingButton(interaction.customId);
-  if (!route || !interaction.inGuild()) {
+  const review = route && "messageId" in route ? route : null;
+  const privateReview = review && interaction.inGuild() && interaction.message.flags.has(MessageFlags.Ephemeral);
+  if (privateReview) {
+    await interaction.deferUpdate();
+  } else {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  }
+  const reply = (content: string) => interaction.editReply({ content, allowedMentions: NO_WING_MENTIONS });
+  if (!route || !interaction.inGuild() || (review && !privateReview)) {
     await reply("This wing button is no longer available.");
     return;
   }
@@ -43,32 +118,7 @@ export default async function handleWingButton(interaction: ButtonInteraction) {
   };
   const actor = interaction.user.id;
   if (route.kind === "requests") {
-    const team = await getWing(key);
-    if (!team || team.leaderId !== actor) {
-      await reply(team ? "Only the wing creator can review requests." : "This wing is no longer available.");
-      return;
-    }
-
-    const status = wingStatus(team, new Date());
-    if (status === "CLOSED" || status === "EXPIRED") {
-      await reply(`This wing is ${status.toLowerCase()}.`);
-      return;
-    }
-    const requester = team.requests[0];
-    if (!requester) {
-      await reply("No pending requests.");
-      return;
-    }
-    await interaction.editReply({
-      content: `<@${requester.userId}> wants to join. Open Requests again to review the next player.`,
-      components: [new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder().setCustomId(`wing:accept:${key.messageId}:${requester.id}`)
-          .setLabel("Accept").setStyle(ButtonStyle.Success).setDisabled(status === "FULL"),
-        new ButtonBuilder().setCustomId(`wing:decline:${key.messageId}:${requester.id}`)
-          .setLabel("Decline").setStyle(ButtonStyle.Secondary),
-      )],
-      allowedMentions: NO_WING_MENTIONS,
-    });
+    await showRequests(interaction, key);
     return;
   }
 
@@ -89,28 +139,21 @@ export default async function handleWingButton(interaction: ButtonInteraction) {
       break;
   }
   const result = await changeWing(key, action);
+  let outcome = result.message;
   if (result.redraw) {
     try {
-      const channel = interaction.channel;
-      if (!channel) throw new Error("Wing channel unavailable");
-      const message = await channel.messages.fetch(key.messageId);
-      const embed = message.embeds[0];
-      if (!embed) throw new Error("Wing card embed unavailable");
-      // Re-render when another mutation committed while Discord was editing the card.
-      for (let attempt = 0; attempt < 8; attempt++) {
-        const team = await getWing(key);
-        if (!team) throw new Error("Wing record unavailable");
-        await message.edit(wingCard(new EmbedBuilder(embed.data), team));
-        if ((await getWing(key))?.revision === team.revision) {
-          break;
-        }
-        if (attempt === 7) throw new Error("Wing card changed repeatedly during refresh");
-      }
+      await refreshCard(interaction, key);
     } catch (error) {
       console.error(`Could not refresh wing ${key.messageId}:`, error);
-      await reply(`${result.message} The channel card could not be refreshed.`);
-      return;
+      outcome += " The channel card could not be refreshed.";
     }
   }
-  await reply(result.message);
+  if ("approvedUser" in result && result.approvedUser) {
+    outcome += await notifyApprovedPlayer(interaction, key, result.approvedUser);
+  }
+  if (privateReview) {
+    await showRequests(interaction, key, outcome);
+  } else {
+    await reply(outcome);
+  }
 }

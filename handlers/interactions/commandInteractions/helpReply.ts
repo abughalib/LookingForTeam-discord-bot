@@ -22,7 +22,7 @@ async function helpReply(interaction: CommandInteraction): Promise<void> {
       {
         name: "🚀 Find a Crew — `/wing`",
         value:
-          "Post a team request so other players can click **Join Team**.\n" +
+          "Post a wing so other players can tap **Join** to request a spot.\n" +
           "• **`platform`** *(required)* — PC, Xbox, or PlayStation.\n" +
           "• **`activity`** — Pick from 28 activities (Mining, Operations, Bounty Hunting…) or type your own.\n" +
           "• **`location`** — Star system (leave blank for *Anywhere*).\n" +
@@ -51,8 +51,8 @@ async function helpReply(interaction: CommandInteraction): Promise<void> {
         name: "💡 Helpful Tips",
         value:
           "• **No timezone math!** Discord automatically shows start/end times and ticks in *your* local time.\n" +
-          "• **Joining a team?** Click **Join Team** on a post — the leader clicks **Accept** and you're added.\n" +
-          "• **Plans changed?** Click **Leave Team** to free up your spot, or **Delete** (leader only) to close the post.",
+          "• **Joining a wing?** Tap **Join**. The creator reviews it under **Requests**. If DMs are closed, tap **Join** or **Check status** again to check.\n" +
+          "• **Plans changed?** Tap **Leave** to cancel or free up your spot. Creators and channel moderators can tap **Close**.",
       },
     )
     .setFooter({ text: AppSettings.BOT_HELP_REPLY_FOOTER_NOTE });
