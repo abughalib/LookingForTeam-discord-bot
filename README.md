@@ -173,7 +173,7 @@ This project is created with:
 
 # Features
 
-- Create/Delete Team (`/wing`) with **28 autocomplete activities** (incl. *Operations*, *Powerplay 2.0*, *System Colonization*, *Piracy*, *Exobiology*, *Surface Mining*, *Passenger / Transit*, *BGS Manipulation*, *Squadron / Vanguard Ops*, *Multi-Crew*, *Engineering / Materials*, *Search & Rescue*, and *Carrier Logistics*), custom free-text activity support, dynamic `sub_activity` scenarios, `difficulty` (*Easy / Normal / Hard*), `Squadron PG`, activity-aware spot defaults/caps, and Accept/Reject/Cancel/Leave button flows.
+- Post a team with `/wing platform:…`. **Join** requests a spot, **Requests** opens the creator's private approval queue, and **Leave** cancels a request or frees a spot. The creator or a moderator with **Manage Messages** can close the wing. After upgrading, repost active wings: older cards cannot safely be joined or updated.
 - Non-blocking `/wing` enrichments: link active `colonization_project` entries (auto-filling system & RavenColonial link), cached EDSM `System Intel` for hotspot activities, and cached `Last BGS Tick` for BGS/Powerplay/Squadron wings.
 - Auto Message Delete when team expires (even after Discord's 15-minute webhook token expires).
 - System Faction Info & History Chart, Traffic (with 25-field capping), Death Info, and Last Server Tick.

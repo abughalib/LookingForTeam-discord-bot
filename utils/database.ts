@@ -11,7 +11,7 @@ import { AppSettings } from "./settings";
 
 const databaseUrl = process.env.DATABASE_URL ?? "file:./database.db";
 const adapter = new PrismaBetterSqlite3({ url: databaseUrl });
-const prisma = new PrismaClient({ adapter });
+export const prisma = new PrismaClient({ adapter });
 
 export interface ColonizationFilters {
   projectName?: string;

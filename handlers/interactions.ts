@@ -19,7 +19,12 @@ async function handleInteractions(interaction: Interaction): Promise<void> {
     console.error("Error handling interaction:", error);
     if (interaction.isRepliable()) {
       try {
-        if (interaction.deferred || interaction.replied) {
+        if (interaction.isButton() && !interaction.ephemeral && (interaction.deferred || interaction.replied)) {
+          await interaction.followUp({
+            content: "An unexpected error occurred while processing that action.",
+            flags: MessageFlags.Ephemeral,
+          });
+        } else if (interaction.deferred || interaction.replied) {
           await interaction.editReply({
             content: "An unexpected error occurred while processing that action.",
           });

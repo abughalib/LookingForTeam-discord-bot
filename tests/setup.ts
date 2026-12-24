@@ -5,7 +5,7 @@ import { jest } from "@jest/globals";
 jest.setTimeout(10000);
 
 // Mock environment variables
-process.env.DATABASE_URL = "file:./test.db";
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? "file:./test.db";
 
 // Global test utilities
 global.console = {

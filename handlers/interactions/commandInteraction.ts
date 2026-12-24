@@ -17,7 +17,6 @@ import systemfactionHistory from "./commandInteractions/systemFactionHistory";
 import systemFactionInfo from "./commandInteractions/systemFactionInfo";
 import systemTraffic from "./commandInteractions/systemTraffic";
 import wingInteraction from "./commandInteractions/wingInteraction";
-import CreateButtons from "./utils/createButtons";
 
 /**
  * Handles all slash command interactions.
@@ -56,13 +55,11 @@ async function interactionCommandHandler(
 
   switch (commandName) {
     case AppSettings.BOT_WING_COMMAND_NAME: {
-      const buttons = new CreateButtons().createInteractionButtons();
-      await wingInteraction(
-        interaction,
-        AppSettings.BOT_WING_FIELDS,
-        await getNickName(),
-        buttons,
-      );
+      if (interaction.isChatInputCommand() && interaction.inGuild()) {
+        await wingInteraction(interaction);
+      } else {
+        await defaultReply(interaction);
+      }
       break;
     }
     case AppSettings.BOT_SYSTEM_FACTION_HISTORY_COMMAND_NAME:

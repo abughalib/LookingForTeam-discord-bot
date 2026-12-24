@@ -1,12 +1,11 @@
 import { ButtonInteraction, MessageFlags } from "discord.js";
 import { AppSettings } from "../../utils/settings";
-import acceptOrReject from "./buttonInteractions/acceptReject";
 import dismissButton from "./buttonInteractions/dismissButton";
 import deleteAcceptMessage from "./buttonInteractions/dismiss_accept_msg";
-import joinButton from "./buttonInteractions/joinTeam";
-import leaveTeam from "./buttonInteractions/leaveTeam";
 import nextColonizationList from "./buttonInteractions/nextColonizationList";
 import selectColonizationProject from "./buttonInteractions/selectColonizationProject";
+import handleWingButton from "./buttonInteractions/wingButtons";
+import { NO_WING_MENTIONS, WING_BUTTON_PREFIX } from "./utils/wingCard";
 
 /**
  * Handles all button interactions.
@@ -15,17 +14,21 @@ async function interactionButtonHandler(
   interaction: ButtonInteraction,
 ): Promise<void> {
   const { customId } = interaction;
+  if (customId.startsWith(WING_BUTTON_PREFIX)) {
+    await handleWingButton(interaction);
+    return;
+  }
 
   switch (customId) {
     case AppSettings.BUTTON_JOIN_ID:
-      await joinButton(interaction);
-      return;
     case AppSettings.BUTTON_ACCEPT_REQUEST_ID:
     case AppSettings.BUTTON_REJECT_REQUEST_ID:
-      await acceptOrReject(interaction);
-      return;
     case AppSettings.BUTTON_LEAVE_TEAM_ID:
-      await leaveTeam(interaction);
+      await interaction.reply({
+        content: "This older wing can no longer be updated. Ask the creator to post a new one with `/wing`.",
+        flags: MessageFlags.Ephemeral,
+        allowedMentions: NO_WING_MENTIONS,
+      });
       return;
     case AppSettings.BUTTON_DISMISS_ID:
       await dismissButton(interaction);

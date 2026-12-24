@@ -1,9 +1,4 @@
-import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ChatInputCommandInteraction,
-  CommandInteraction,
-} from "discord.js";
+import { ChatInputCommandInteraction, MessageFlags } from "discord.js";
 import {
   findActivity,
   isActivityAvailableOnPlatform,
@@ -18,7 +13,8 @@ import {
 import { AppSettings } from "../../../utils/settings";
 import getEpochTimeAfterHours from "../../../utils/timestamp";
 import embedMessage from "../../embeded_message";
-import deleteInteraction from "../utils/deleteInteractions";
+import { createWing } from "../../../utils/wingStore";
+import { NO_WING_MENTIONS, wingCard } from "../utils/wingCard";
 import isValidDuration from "../utils/durationValidation";
 import {
   getCachedLastTick,
@@ -42,27 +38,23 @@ export function normalizeHoursInput(rawValue: number): number {
  * dynamic spot defaults/caps, console gating notes, and non-blocking enrichments.
  */
 async function wingInteraction(
-  interaction: CommandInteraction,
-  listFieldHeading: readonly string[],
-  nickName: string,
-  buttons: ActionRowBuilder<ButtonBuilder>,
+  interaction: ChatInputCommandInteraction<"cached" | "raw">,
 ): Promise<void> {
-  await interaction.deferReply().catch((err) => {
-    console.error("Error in wing interaction deferReply:", err);
-  });
-
-  const options = (interaction as ChatInputCommandInteraction).options;
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const { options } = interaction;
+  const nickName = "nickname" in interaction.member
+    ? interaction.member.displayName
+    : interaction.member.nick ?? interaction.user.displayName;
+  const detailLimit = 700;
+  const replyWithError = (content: string) =>
+    interaction.editReply({ content, allowedMentions: NO_WING_MENTIONS });
 
   const platformValue =
-    (options.get(AppSettings.INTERACTION_PLATFORM_ID)?.value as string) ??
+    options.getString(AppSettings.INTERACTION_PLATFORM_ID) ??
     AppSettings.DEFAULT_PLATFORM;
   const platformName = getPlatformName(platformValue);
 
-  const rawActivity = (
-    options.get(AppSettings.INTERACTION_ACTIVITY_ID)?.value as
-      | string
-      | undefined
-  )?.trim();
+  const rawActivity = options.getString(AppSettings.INTERACTION_ACTIVITY_ID)?.trim();
   const matchedActivity = findActivity(
     rawActivity || AppSettings.DEFAULT_TEAM_ACTIVITY_VALUE,
   );
@@ -73,23 +65,20 @@ async function wingInteraction(
   );
 
   const activityName = rawActivity
-    ? getActivityName(platformValue, rawActivity)
+    ? unavailableOnConsole
+      ? AppSettings.DEFAULT_TEAM_ACTIVITY
+      : getActivityName(platformValue, rawActivity)
     : AppSettings.DEFAULT_TEAM_ACTIVITY;
 
   const effectiveActivity = unavailableOnConsole ? undefined : matchedActivity;
 
   const rawSubActivity =
-    (
-      options.get(AppSettings.INTERACTION_SUB_ACTIVITY_ID)?.value as
-        | string
-        | undefined
-    )?.trim() ?? "";
+    options.getString(AppSettings.INTERACTION_SUB_ACTIVITY_ID)?.trim() ?? "";
   const subActivityName = rawSubActivity
     ? resolveSubActivityName(effectiveActivity, rawSubActivity)
     : "";
 
-  const difficultyValue = options.get(AppSettings.INTERACTION_DIFFICULTY_ID)
-    ?.value as string | undefined;
+  const difficultyValue = options.getString(AppSettings.INTERACTION_DIFFICULTY_ID);
   const difficultyName = difficultyValue
     ? AppSettings.INTERACTION_DIFFICULTY_CHOICES.find(
         (d) => d.value === difficultyValue,
@@ -97,30 +86,21 @@ async function wingInteraction(
     : "";
 
   const rawColonizationProject =
-    (
-      options.get(AppSettings.INTERACTION_WING_COLONIZATION_PROJECT_ID)
-        ?.value as string | undefined
-    )?.trim() ?? "";
+    options.getString(AppSettings.INTERACTION_WING_COLONIZATION_PROJECT_ID)?.trim() ?? "";
 
-  const rawLocation = (
-    options.get(AppSettings.INTERACTION_LOCATION_ID)?.value as
-      | string
-      | undefined
-  )?.trim();
-
-  const rawSpots = options.get(AppSettings.INTERACTION_SPOTS_ID)?.value;
+  const rawLocation = options.getString(AppSettings.INTERACTION_LOCATION_ID)?.trim();
+  const rawSpots = options.getNumber(AppSettings.INTERACTION_SPOTS_ID);
   const spots = resolveActivitySpots(
     effectiveActivity,
-    rawSpots !== undefined && rawSpots !== null ? Number(rawSpots) : null,
+    rawSpots,
   );
 
   const gameModeValue =
-    (options.get(AppSettings.INTERACTION_GAME_MODE_ID)?.value as string) ??
+    options.getString(AppSettings.INTERACTION_GAME_MODE_ID) ??
     AppSettings.DEFAULT_GAME_MODE;
   const gameModeName = getGameModeName(gameModeValue, nickName);
 
-  const gameVersionValue = options.get(AppSettings.INTERACTION_GAME_VERSION_ID)
-    ?.value as string | undefined;
+  const gameVersionValue = options.getString(AppSettings.INTERACTION_GAME_VERSION_ID) ?? undefined;
   const gameVersionName = getGameVersionName(platformValue, gameVersionValue);
 
   const rawDuration = options.get(AppSettings.INTERACTION_DURATION_ID)?.value;
@@ -134,11 +114,7 @@ async function wingInteraction(
   } else {
     const parsed = parseFriendlyDurationToHours(String(rawDuration));
     if (parsed === null || parsed <= 0) {
-      await interaction.editReply({
-        content:
-          `I couldn't understand the play time **"${rawDuration}"**.\n` +
-          "Try picking one from the dropdown, or type something like `30m`, `1h`, `1h 30m`, or `2 hours`.",
-      });
+      await replyWithError("I couldn't read the play time. Pick a suggestion or type `30m`, `1h`, or `1h 30m`.");
       return;
     }
     duration = parsed;
@@ -152,11 +128,7 @@ async function wingInteraction(
   } else {
     const parsed = parseFriendlyWhenToHours(String(rawWhen));
     if (parsed === null || parsed < 0) {
-      await interaction.editReply({
-        content:
-          `I couldn't understand the start time **"${rawWhen}"**.\n` +
-          "Try picking one from the dropdown, or type `now`, `30m`, `1h 30m`, or a UTC time like `20:00 UTC`.",
-      });
+      await replyWithError("I couldn't read the start time. Try `now`, `30m`, or a UTC time like `20:00 UTC`.");
       return;
     }
     when = parsed;
@@ -218,7 +190,7 @@ async function wingInteraction(
 
   const location = clampText(
     effectiveLocation,
-    AppSettings.MAX_EMBED_FIELD_VALUE_LENGTH,
+    detailLimit,
     AppSettings.DEFAULT_TEAM_LOCATION,
   );
 
@@ -230,11 +202,11 @@ async function wingInteraction(
   const endEpoch = getEpochTimeAfterHours(duration + when);
 
   // Always clone headings so shared AppSettings.BOT_WING_FIELDS is never mutated
-  const fieldHeadings = [...listFieldHeading];
+  const fieldHeadings = [...AppSettings.BOT_WING_FIELDS];
   const fieldValues: (string | number | boolean)[] = [
     platformName,
     gameVersionName,
-    clampText(activityName, AppSettings.MAX_EMBED_FIELD_VALUE_LENGTH),
+    clampText(activityName, detailLimit),
     location,
     spots,
     gameModeName,
@@ -247,7 +219,7 @@ async function wingInteraction(
   if (subActivityName) {
     fieldHeadings.push(AppSettings.WING_FIELD_SUB_ACTIVITY);
     fieldValues.push(
-      clampText(subActivityName, AppSettings.MAX_EMBED_FIELD_VALUE_LENGTH),
+      clampText(subActivityName, detailLimit),
     );
   }
 
@@ -261,7 +233,7 @@ async function wingInteraction(
     fieldValues.push(
       clampText(
         colonizationSummary.fieldValue,
-        AppSettings.MAX_EMBED_FIELD_VALUE_LENGTH,
+        detailLimit,
       ),
     );
   }
@@ -269,7 +241,7 @@ async function wingInteraction(
   if (systemIntel) {
     fieldHeadings.push(AppSettings.WING_FIELD_SYSTEM_INTEL);
     fieldValues.push(
-      clampText(systemIntel, AppSettings.MAX_EMBED_FIELD_VALUE_LENGTH),
+      clampText(systemIntel, detailLimit),
     );
   }
 
@@ -284,7 +256,7 @@ async function wingInteraction(
   if (additionalInfo !== "") {
     fieldHeadings.push(AppSettings.BOT_WING_ADDITIONAL_FIELD_NAME);
     fieldValues.push(
-      clampText(additionalInfo, AppSettings.MAX_EMBED_FIELD_VALUE_LENGTH),
+      clampText(additionalInfo, detailLimit),
     );
   }
 
@@ -309,22 +281,33 @@ async function wingInteraction(
     value: `<t:${endEpoch}:t> (<t:${endEpoch}:R>)`,
   });
   embeddedMessage.setFooter({
-    text: "Auto-removes when the session ends • Posted",
+    text: "Leader approval required",
   });
 
-  await interaction
-    .editReply({
-      embeds: [embeddedMessage],
-      components: [buttons],
-    })
-    .catch((err) => {
-      console.error("Error in Wing interaction reply:", err);
-    });
-
-  deleteInteraction(
-    interaction,
-    AppSettings.HOURS_TO_MILISEC * (duration + when),
-  );
+  const channel = interaction.channel;
+  if (!channel?.isSendable()) {
+    await replyWithError("I can't post a wing in this channel. Try a server text channel.");
+    return;
+  }
+  const message = await channel.send({ embeds: [embeddedMessage], allowedMentions: NO_WING_MENTIONS });
+  try {
+    const team = await createWing(
+      { messageId: message.id, channelId: interaction.channelId, guildId: interaction.guildId },
+      interaction.user.id, spots + 1, new Date(endEpoch * 1000),
+    );
+    await message.edit(wingCard(embeddedMessage, team));
+  } catch (error) {
+    try {
+      await message.delete();
+    } catch (cleanupError) {
+      console.error(`Could not remove unpublished wing ${message.id}:`, cleanupError);
+    }
+    throw error;
+  }
+  await interaction.editReply({
+    content: `Wing posted: ${message.url}`,
+    allowedMentions: NO_WING_MENTIONS,
+  });
 }
 
 export function getPlatformName(platformValue: string): string {

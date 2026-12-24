@@ -7,7 +7,6 @@ export class AppSettings {
   static readonly HOURS_TO_MILISEC = 60 * 60 * 1000; // 3600 seconds
   static readonly HELP_MESSAGE_DISMISS_TIMEOUT = 180 * 1000; // 3 Minutes
   static readonly ERROR_MESSAGE_DISMISS_TIMEOUT = 60 * 1000; // 1 Minute
-  static readonly DEFAULT_REQUEST_TEAM_TIMEOUT = 10 * 60 * 1000; // 10 Minutes
   static readonly DEFAULT_RAVENCOLONIAL_TIMEOUT = 6 * 60 * 60 * 1000; // 6 Hours
   static readonly DEFAULT_EDSM_TRAFFIC_TIMEOUT = 60 * 60 * 1000; // 1 Hour
   static readonly DEFAULT_SYSTEM_INFO_CACHE_MAX_AGE_HOURS = 24;
@@ -319,13 +318,9 @@ export class AppSettings {
   static readonly BUTTON_COLONIZATION_SELECT_PREFIX = "colonization_list_select";
 
   // Button Labels corresponding to CustomIDs.
-  static readonly BUTTON_JOIN_LABEL = "Join Team";
   static readonly BUTTON_DELETE_LABEL = "Delete";
   static readonly BUTTON_CLOSE_LABEL = "Close";
   static readonly BUTTON_DISMISS_LABEL = "Dismiss";
-  static readonly BUTTON_LEAVE_TEAM_LABEL = "Leave Team";
-  static readonly BUTTON_ACCEPT_REQUEST_LABEL = "Accept";
-  static readonly BUTTON_REJECT_REQUEST_LABEL = "Decline";
   static readonly BUTTON_DELETE_ACCEPT_MESSAGE_LABEL = "Dismiss Message";
   static readonly BUTTON_NEXT_COLONIZATION_LIST_LABEL = "Next";
   static readonly BUTTON_PREV_COLONIZATION_LIST_LABEL = "Previous";

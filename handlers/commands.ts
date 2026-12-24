@@ -1,4 +1,4 @@
-import { Client, ApplicationCommandOptionType, ApplicationCommandDataResolvable } from "discord.js";
+import { Client, ApplicationCommandOptionType, ApplicationCommandDataResolvable, InteractionContextType } from "discord.js";
 import CommandLocalizations from "../utils/localization";
 import { AppSettings } from "../utils/settings";
 
@@ -35,6 +35,7 @@ async function setCommands(client: Client) {
   const commandData: ApplicationCommandDataResolvable[] = [
     {
       name: AppSettings.BOT_WING_COMMAND_NAME,
+      contexts: [InteractionContextType.Guild],
       description: CommandLocalizations.LOOKING_FOR_TEAM_DESCRIPTION["en-US"],
       description_localizations:
         CommandLocalizations.LOOKING_FOR_TEAM_DESCRIPTION,

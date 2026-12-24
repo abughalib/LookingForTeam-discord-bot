@@ -69,3 +69,18 @@ model RavenColonialCache {
     cachedAt  DateTime @default(now())
     updatedAt DateTime @updatedAt
 }
+
+model WingTeam {
+    messageId String   @id
+    guildId   String
+    channelId String
+    leaderId  String
+    capacity  Int
+    members   Json
+    requests  Json
+    expiresAt DateTime
+    closedAt  DateTime?
+    revision  Int      @default(0)
+
+    @@index([expiresAt])
+}
