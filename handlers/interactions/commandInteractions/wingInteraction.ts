@@ -1,4 +1,4 @@
-import { ChatInputCommandInteraction, MessageFlags } from "discord.js";
+import { ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits } from "discord.js";
 import {
   findActivity,
   isActivityAvailableOnPlatform,
@@ -48,6 +48,18 @@ async function wingInteraction(
   const detailLimit = 700;
   const replyWithError = (content: string) =>
     interaction.editReply({ content, allowedMentions: NO_WING_MENTIONS });
+  const channel = interaction.channel;
+  if (!channel?.isSendable()) {
+    await replyWithError("I can't post a wing in this channel. Try a server text channel.");
+    return;
+  }
+  const sendPermission = channel.isThread() ? PermissionFlagsBits.SendMessagesInThreads : PermissionFlagsBits.SendMessages;
+  if (!interaction.appPermissions.has([
+    PermissionFlagsBits.ViewChannel, sendPermission, PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ReadMessageHistory,
+  ])) {
+    await replyWithError("I need permission to view this channel, send messages, embed links and read message history. Ask a moderator or try another channel.");
+    return;
+  }
 
   const platformValue =
     options.getString(AppSettings.INTERACTION_PLATFORM_ID) ??
@@ -284,11 +296,6 @@ async function wingInteraction(
     text: "Leader approval required",
   });
 
-  const channel = interaction.channel;
-  if (!channel?.isSendable()) {
-    await replyWithError("I can't post a wing in this channel. Try a server text channel.");
-    return;
-  }
   const message = await channel.send({ embeds: [embeddedMessage], allowedMentions: NO_WING_MENTIONS });
   try {
     const team = await createWing(

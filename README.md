@@ -125,10 +125,8 @@ This project is created with:
   - In scope
     - Select `bot`.
   - In Bot Permission
-    - `Read Messages`
-    - `Send Messages`
-    - `Manage Messages`
-    - `Use Slash Commands`
+      - For `/wing`, grant `View Channel`, `Send Messages`, `Embed Links`, and `Read Message History` only in the channels you want the bot to use. For threads, also grant `Send Messages in Threads`.
+      - The bot does not need `Manage Messages` for `/wing`. Give it to the people who should be able to close someone else's wing. Use channel permissions and Discord's command integrations to limit who can run `/wing`.
 - Copy Generated URL and open it on a web browser and select Server.
 
 ## Build
@@ -144,6 +142,7 @@ This project is created with:
   ```bash
   bash run-tests.sh
   ```
+- When upgrading, run the additive migrations (`npx prisma migrate deploy`) on the configured SQLite database before starting the new code. Keep the database on a persistent volume: the bot removes expired wing cards on startup and checks again every minute.
 - Docker
   ```bash
   docker build .

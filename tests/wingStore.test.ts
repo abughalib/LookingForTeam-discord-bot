@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { DiscordAPIError, RESTJSONErrorCodes } from "discord.js";
+import { cleanExpiredWingCards } from "../handlers/wingCleanup";
 import { disconnectDatabase, prisma } from "../utils/database";
 import { changeWing, createWing, getWing } from "../utils/wingStore";
 import { wingStatus } from "../utils/wingTeam";
@@ -76,4 +78,27 @@ it("rejects mutations at the persisted deadline without a Discord cleanup job", 
   expect(wingStatus(expired, new Date())).toBe("EXPIRED");
   expect(await changeWing(key, { kind: "join", actor: "late", requestId: "late" }))
     .toMatchObject({ redraw: false, message: "This wing is expired." });
+});
+
+it("cleans expired cards from SQLite and retries permissions failures without blocking other cards", async () => {
+  const overdue = new Date(Date.now() - 10_000);
+  const blocked = await newWing(overdue);
+  const gone = await newWing(overdue);
+  const active = await newWing();
+  const discordError = (code: RESTJSONErrorCodes, status: number) =>
+    new DiscordAPIError({ code, message: "Test cleanup failure" }, code, status, "DELETE", "test", {});
+  const deleteCard = jest.fn(async (_channelId: string, messageId: string) => {
+    if (messageId === blocked.messageId) throw discordError(RESTJSONErrorCodes.MissingAccess, 403);
+    if (messageId === gone.messageId) throw discordError(RESTJSONErrorCodes.UnknownMessage, 404);
+  });
+
+  await cleanExpiredWingCards(deleteCard, new Date());
+  expect(deleteCard).not.toHaveBeenCalledWith(active.channelId, active.messageId);
+  expect(await getWing(active)).not.toBeNull();
+  expect(await getWing(gone)).toBeNull();
+  expect(await getWing(blocked)).not.toBeNull();
+
+  deleteCard.mockResolvedValue(undefined);
+  await cleanExpiredWingCards(deleteCard, new Date());
+  expect(await getWing(blocked)).toBeNull();
 });

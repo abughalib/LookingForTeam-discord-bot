@@ -48,3 +48,15 @@ export async function changeWing(key: WingKey, action: WingAction) {
   }
   throw new Error(`Concurrent updates prevented saving wing ${key.messageId}`);
 }
+
+export function getExpiredWings(now: Date) {
+  return prisma.wingTeam.findMany({
+    where: { expiresAt: { lte: now } },
+    select: { messageId: true, guildId: true, channelId: true },
+    orderBy: { expiresAt: "asc" },
+  });
+}
+
+export async function forgetExpiredWing(key: WingKey, now: Date) {
+  await prisma.wingTeam.deleteMany({ where: { ...key, expiresAt: { lte: now } } });
+}

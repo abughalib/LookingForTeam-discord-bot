@@ -1,6 +1,7 @@
 import { Client, Events, GatewayIntentBits } from "discord.js";
 import setCommands from "./handlers/commands";
 import handleInteractions from "./handlers/interactions";
+import { startWingCleanup } from "./handlers/wingCleanup";
 import { disconnectDatabase } from "./utils/database";
 
 const token = process.env.LOOKING_FOR_TEAM_BOT_TOKEN;
@@ -15,8 +16,10 @@ const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages],
 });
 
+let stopWingCleanup: (() => Promise<void>) | undefined;
 client.once(Events.ClientReady, async (readyClient) => {
   console.log("The bot is ready!");
+  stopWingCleanup = startWingCleanup(readyClient);
   try {
     await setCommands(readyClient);
   } catch (error) {
@@ -38,6 +41,7 @@ async function shutdown(signal: string) {
   isShuttingDown = true;
   console.log(`Received ${signal}, shutting down gracefully...`);
   try {
+    await stopWingCleanup?.();
     client.destroy();
     await disconnectDatabase();
   } catch (error) {
