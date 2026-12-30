@@ -71,6 +71,11 @@ flowchart TD
 | [`handlers/interactions/commandInteractions/askAi.ts`](../../handlers/interactions/commandInteractions/askAi.ts) | Discord `/ask` handler with live status edits, citations, provider footer, and action buttons. |
 | [`handlers/interactions/buttonInteractions/askAiButtons.ts`](../../handlers/interactions/buttonInteractions/askAiButtons.ts) | `Share in Channel` and `Search Web` button handlers with in-memory token store. |
 | [`scripts/ingestPdf.ts`](../../scripts/ingestPdf.ts) | Ingestion CLI supporting single files/URLs, directories, manifests, enrichment, and `--rebuild-index`. |
-| [`scripts/pdfToMarkdownVlm.py`](../../scripts/pdfToMarkdownVlm.py) | Standalone MacBook/GPU PDF→Markdown converter using Ollama VLMs (`qwen3-vl:8b` / `gemma3:12b`). |
-| [`scripts/pushKb.sh`](../../scripts/pushKb.sh) | Safe `rsync` → staging → `.prev` backup swap → optional restart deployment script. |
+| [`scripts/pdfToMarkdownVlm.py`](../../scripts/pdfToMarkdownVlm.py) | Standalone MacBook/GPU full-page PDF→Markdown converter using Ollama/OpenAI VLMs (`qwen3-vl:8b` / `qwen/qwen3.5-9b`). |
+| [`scripts/extractPdfImagesVlm.py`](../../scripts/extractPdfImagesVlm.py) | Selective hybrid PDF extractor: verbatim native text + VLM captions only for unique embedded images (`≥ 200×200 px`), retries, incremental `--recaption-empty`, writes `data/kb_assets/` + `[ImageAsset: ...]`. |
+| [`scripts/pushKb.sh`](../../scripts/pushKb.sh) | Safe `rsync` (`data/lancedb/` + `data/kb_assets/`) → staging → `.prev` backup swap → optional restart deployment script. |
 | [`scripts/evalRag.ts`](../../scripts/evalRag.ts) | Side-by-side retrieval evaluator (`Vector-Only` vs `BM25-Only` vs `Hybrid RRF` vs `Hybrid + Rerank`). |
+
+## Future Ideas (Not Yet Implemented)
+
+- **Optional `Follow-up` button → modal:** Keep `/ask` stateless (no sticky 30-min chat session), and only if players request it, add a `Follow-up` button that opens a 1-line Discord modal carrying the last 1–2 turns inside the existing 30-minute `aiReplyStore` token and rewrites the follow-up into a standalone search query.

@@ -67,16 +67,24 @@ DATABASE_URL="file:./database.db"
 All of these have safe defaults tuned for a **4-core ARM (`aarch64` Neoverse-N1) server with 5–6 GB RAM**:
 
 ```env
-# Ollama server URL (default: http://localhost:11434)
+# Ollama shared default URL (used when EMBED_BASE_URL / LLM_BASE_URL aren't set)
 OLLAMA_HOST="http://localhost:11434"
 
-# Small LLM for answer synthesis (default: qwen3:1.7b)
-# Low-RAM alternatives: lfm2.5:1.2b, lfm2.5:2.6b, qwen3.5:2b
-OLLAMA_MODEL="qwen3:1.7b"
-
-# Embedding model (default: qllama/bge-small-en-v1.5, ~70-120 MB RAM, 384-dim)
-OLLAMA_EMBED_MODEL="qllama/bge-small-en-v1.5"
+# Embedding server (can be completely separate from inference!)
+# EMBED_BASE_URL="http://192.168.31.191:11434"
+# EMBED_API="ollama"   # auto-detected: /v1 -> openai, otherwise ollama
+# EMBED_API_KEY=""
+# EMBED_MODEL="dengcao/Qwen3-Embedding-0.6B:Q8_0"
+OLLAMA_EMBED_MODEL="dengcao/Qwen3-Embedding-0.6B:Q8_0"
 OLLAMA_EMBED_MAX_CHARS=1850
+
+# Fallback LLM server (separate from embeddings; supports Ollama or OpenAI/LM Studio!)
+# LLM_BASE_URL="http://192.168.31.204:1234/v1"
+# LLM_API="openai"
+# LLM_API_KEY=""
+# LLM_MODEL="openai/gpt-oss-20b"
+# LLM_MAX_TOKENS=1500
+OLLAMA_MODEL="qwen3:1.7b"
 
 # CPU & memory tuning
 OLLAMA_NUM_CTX=4096

@@ -18,10 +18,11 @@ Implemented across [`utils/ai/gemini.ts`](../../utils/ai/gemini.ts) and [`utils/
    - HTTP **`5xx` / `408` / timeout / network error:** Opens a `20s` cooldown.
    - HTTP **`401` / `403` (auth):** Opens a `5m` cooldown.
    - While cooling down, requests skip Gemini immediately with zero added delay.
-3. **Fallback — Local Ollama (`qwen3:1.7b`):**
+3. **Fallback — Local Ollama OR OpenAI-Compatible Server (e.g., LM Studio):**
    - Used whenever `GEMINI_API_KEY` is unset, cooling down, or fails.
+   - Fully **separated from embeddings** via `LLM_BASE_URL` / `LLM_API` / `LLM_MODEL` / `LLM_API_KEY` / `LLM_MAX_TOKENS` (auto-detects `/v1` as OpenAI-compatible).
    - Serialized via [`AsyncSerialQueue`](../../utils/ai/concurrency.ts) (max 1 active call, max queue depth `4`) so parallel Discord users never thrash RAM/CPU.
-   - Strips `<think>...</think>` blocks defensively and sends `think: false` by default (`OLLAMA_THINK=false`) to eliminate slow chain-of-thought latency.
+   - Strips `<think>...</think>` blocks defensively, sends `think: false` on Ollama (`OLLAMA_THINK=false`), and uses generous `LLM_MAX_TOKENS` (`1500` default) on OpenAI-compatible reasoning models so thinking never starves final content.
 4. **No-LLM graceful degradation:**
    - If *both* Gemini and Ollama are offline/timed out after retrieval succeeds, returns the top matching snippet directly instead of a dead error.
 
@@ -75,22 +76,27 @@ Implemented in [`handlers/interactions/commandInteractions/askAi.ts`](../../hand
   - **`Search Web`** — forces a fresh LangSearch query if local guides missed something.
   - **`Close`** — dismisses the ephemeral reply.
 
+- **Image attachments:** When accepted KB chunks reference existing files under `data/kb_assets/` (validated against path traversal), up to 2 PNG diagrams are attached directly via `AttachmentBuilder` — including when shared to the channel.
+- **Startup `.env` loading:** [`index.ts`](../../index.ts) imports `"dotenv/config"` on line 1, and both `embedding.ts` and `llm.ts` read env vars dynamically at call time.
+
 ---
 
-## 5. Safe Deployment: MacBook → Linux Server
+## 5. Safe Deployment: Workstation → Linux Server
 
-Run [`scripts/pushKb.sh`](../../scripts/pushKb.sh) from your MacBook after ingesting and running `npm run eval:rag`:
+Run [`scripts/pushKb.sh`](../../scripts/pushKb.sh) after ingesting and running `npm run eval:rag`:
 
 ```bash
 ./scripts/pushKb.sh teambot@mrbsdemo-ol10 ~/LookingForTeam-discord-bot lookingforteam
 ```
 
 What it does:
-1. `rsync -avz --delete data/lancedb/` → remote `data/lancedb_staging/` (never touches live files mid-transfer).
-2. Stops the `systemd` service briefly (when a service name is supplied).
-3. Rotates existing `data/lancedb` → `data/lancedb.prev` (instant rollback backup).
-4. Moves `data/lancedb_staging` → `data/lancedb`.
-5. Starts the service and prints status.
+1. Ensures remote `data/` exists (`mkdir -p`) — safe for fresh servers.
+2. `rsync -avz --delete data/lancedb/` → remote `data/lancedb_staging/` (never touches live files mid-transfer).
+3. `rsync -avz --delete data/kb_assets/` → remote `data/kb_assets/` (if image assets exist).
+4. Stops the `systemd` service briefly (when a service name is supplied).
+5. Rotates existing `data/lancedb` → `data/lancedb.prev` (instant rollback backup).
+6. Moves `data/lancedb_staging` → `data/lancedb`.
+7. Starts the service and prints status.
 
 ---
 
@@ -100,19 +106,30 @@ What it does:
 | :--- | :--- | :--- |
 | `GEMINI_API_KEY` | *(unset)* | Enables Gemini Flash-Lite as primary LLM (free tier). |
 | `GEMINI_MODEL` | `gemini-3.1-flash-lite` | Gemini model name (`gemini-3.5-flash-lite`, `gemini-2.5-flash-lite`, etc.). |
-| `GEMINI_TIMEOUT_MS` | `12000` | Request timeout before tripping fallback to Ollama. |
-| `OLLAMA_HOST` | `http://localhost:11434` | Ollama API base URL. |
-| `OLLAMA_MODEL` | `qwen3:1.7b` | Local fallback chat model. |
-| `OLLAMA_EMBED_MODEL` | `qllama/bge-small-en-v1.5` | Query & ingest embedding model (**must match MacBook & server**). |
+| `GEMINI_TIMEOUT_MS` | `12000` | Request timeout before tripping fallback to local LLM. |
+| `EMBED_BASE_URL` | `OLLAMA_HOST` | Dedicated embedding server URL (independent from inference!). |
+| `EMBED_API` | auto (`/v1` → `openai`) | `ollama` (`/api/embed`) or `openai` (`/v1/embeddings`). |
+| `EMBED_API_KEY` | *(empty)* | Optional Bearer token for OpenAI-compatible embedding endpoints. |
+| `EMBED_MODEL` | `OLLAMA_EMBED_MODEL` | Embedding model name (**must match ingest & runtime**). |
+| `LLM_BASE_URL` | `OLLAMA_HOST` | Dedicated fallback LLM URL (e.g., `http://192.168.31.204:1234/v1`). |
+| `LLM_API` | auto (`/v1` → `openai`) | `ollama` (`/api/chat`) or `openai` (`/v1/chat/completions`). |
+| `LLM_API_KEY` | *(empty)* | Optional Bearer token for OpenAI-compatible LLM endpoints. |
+| `LLM_MODEL` | `OLLAMA_MODEL` | Fallback LLM model ID (e.g., `openai/gpt-oss-20b` or `qwen2.5:1.5b`). |
+| `LLM_MAX_TOKENS` | `1500` | Minimum `max_tokens` for OpenAI-compatible reasoning models. |
+| `OLLAMA_HOST` | `http://localhost:11434` | Shared default Ollama URL when `EMBED_BASE_URL` / `LLM_BASE_URL` aren't set. |
+| `OLLAMA_MODEL` | `qwen3:1.7b` | Default local fallback chat model. |
+| `OLLAMA_EMBED_MODEL` | `qllama/bge-small-en-v1.5` | Default embedding model (override to `dengcao/Qwen3-Embedding-0.6B:Q8_0` for our current index!). |
 | `OLLAMA_EMBED_MAX_CHARS` | `1850` | Defensive character cap before calling `/api/embed`. |
 | `OLLAMA_NUM_CTX` | `4096` | Context window for local Ollama synthesis. |
 | `OLLAMA_NUM_PREDICT` | `640` | Max generated tokens for local Ollama synthesis. |
 | `OLLAMA_NUM_THREAD` | `4` | CPU threads matching Neoverse-N1 core count. |
 | `OLLAMA_KEEP_ALIVE` | `10m` | Keeps models warm in memory between requests. |
 | `OLLAMA_THINK` | `false` | Enable Qwen3 reasoning tokens (slower on CPU). |
-| `OLLAMA_INGEST_MODEL` | `qwen3:8b` | Workstation-only model for `--contextualize` / `--hypothetical-questions`. |
+| `INGEST_LLM_BASE_URL` | `OLLAMA_HOST` | Workstation-only LLM URL for `--contextualize` / `--hypothetical-questions`. |
+| `INGEST_LLM_API` | auto (`/v1` → `openai`) | `ollama` or `openai` (LM Studio). |
+| `INGEST_LLM_MODEL` | `OLLAMA_INGEST_MODEL` / `qwen3:8b` | Workstation-only enrichment model (e.g., `openai/gpt-oss-20b`). |
 | `OLLAMA_INGEST_TIMEOUT_MS` | `60000` | Timeout per chunk during offline enrichment. |
 | `AI_RERANKER` | `none` | `none` (built-in RRF) or `onnx` (opt-in CPU cross-encoder). |
 | `AI_RERANKER_MODEL` | `Xenova/ms-marco-MiniLM-L-6-v2` | ONNX model ID when `AI_RERANKER=onnx`. |
 | `AI_RERANK_MIN_SCORE` | `0.30` (`0.35` onnx) | Confidence gate threshold in `[0, 1]`. |
-| `LANGSEARCH_API_KEY` | *(unset)* | Enables LangSearch web fallback, partial gap-fill, and `Search Web` button. |
+| `LANGSEARCH_API_KEY` | *(unset)* | Enables LangSearch web fallback, automatic gap-fill, and `Search Web` button. |

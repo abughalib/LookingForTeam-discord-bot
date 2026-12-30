@@ -32,6 +32,16 @@ Whenever you add new guides (Powerplay 2.0, Colonization, AX, Mining), append 5â
 {"question":"How does Powerplay 2.0 merit decay work?","expectKeywords":["powerplay","merit"],"topic":"powerplay"}
 ```
 
+### Latest Verified Results (`365` Clean Chunks, `dengcao/Qwen3-Embedding-0.6B:Q8_0`)
+
+After filtering out 85 PDF TOC/watermark noise chunks (`450 â†’ 365` chunks; `data/lancedb` `2.4 MB` + `data/kb_assets` `4.7 MB`):
+
+| Mode | Hit@3 | Hit@5 | MRR | p50 (ms) | p95 (ms) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `Vector-Only` | `92.0%` | `96.0%` | `0.837` | `32` | `35` |
+| `BM25-Only` | `100.0%` | `100.0%` | `1.000` | `4` | `6` |
+| **`Hybrid (RRF)`** | **`100.0%`** | **`100.0%`** | **`0.940`** | **`9`** | **`16`** |
+
 ---
 
 ## 2. Automated Unit & Integration Tests

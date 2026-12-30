@@ -21,6 +21,7 @@ Defined in [`utils/ai/vectorStore.ts`](../../utils/ai/vectorStore.ts). Replacing
 | `publishedAt` | `string` | ISO date string (e.g., `2026-06-01`) used for recency decay & citations. |
 | `priority` | `number` | Authority tier `1..10` (default `5`; authoritative latest guides `8–10`). |
 | `supersedes` | `string` | Comma-separated older `docId`s retired automatically on ingest. |
+| `imagePaths` | `string` | Comma-separated relative paths under `data/kb_assets/` (auto-attached in Discord `/ask` replies; max 2). |
 | `pageStart` / `pageEnd` | `number` | PDF page span (`0` for non-paginated formats). |
 | `chunkIndex` | `number` | 0-based order inside `docId` (used for adjacent-chunk expansion). |
 | `contentHash` | `string` | SHA-256 of raw source bytes (skips unchanged re-ingests). |
@@ -35,7 +36,7 @@ Defined in [`utils/ai/vectorStore.ts`](../../utils/ai/vectorStore.ts). Replacing
 Implemented in [`utils/ai/ingest.ts`](../../utils/ai/ingest.ts):
 
 - **Formats supported:** `.pdf` (per-page extraction via `pdf-parse`), `.md` / `.markdown`, `.html` / `.htm` (strips `<script>`, `<style>`, `<nav>`, `<header>`, `<footer>` while keeping headings/lists/table separators), and `.txt`.
-- **Preserves structure:** Rejoins hyphenated line wraps and drops lone page numbers without collapsing bullet lists or tables.
+- **Preserves structure & strips noise:** Rejoins hyphenated line wraps, drops lone page numbers, strips embedded `data:image/...;base64,...` blobs, drops PDF Table-of-Contents dot-leader lines (`Boom ...... 106`), and ignores repeating watermark headings (`DRAFT FOR COMMENTS`, `TABLE OF CONTENTS`, etc.) — without collapsing bullet lists or tables.
 - **Heading tracking:** Detects Markdown (`# ...`), numbered sections (`2.1 Conflict Zones`), and short ALL-CAPS PDF headers (`WAR AND ELECTIONS`). Section transitions always flush the current chunk so headings never bleed across topics.
 - **Sizing:** Targets **`1350` chars** (~330–380 tokens, safely under BGE's 512-token limit) with **`200` chars** of overlap across consecutive chunks within the same section.
 - **Single embedding pass:** Removes the old double-embedding pass (previously every sentence was embedded before chunks were embedded again).
@@ -50,24 +51,40 @@ Implemented in [`utils/ai/ingest.ts`](../../utils/ai/ingest.ts):
 
 ## 3. Handling Images, Charts & Complex Tables (VLM Helper)
 
-Standard PDF text extraction drops state diagrams, influence cap charts, and infographic tables. On a GPU workstation (e.g., 48GB MacBook), run [`scripts/pdfToMarkdownVlm.py`](../../scripts/pdfToMarkdownVlm.py) first:
+### Recommended: Selective Hybrid Extractor (`scripts/extractPdfImagesVlm.py`)
+
+For long PDFs (such as the 118-page *Complete BGS Guide v4*), blind full-page VLM OCR is slow and risks prose typos. [`scripts/extractPdfImagesVlm.py`](../../scripts/extractPdfImagesVlm.py) keeps native PDF text **verbatim** and calls the VLM **only on unique embedded images** (`≥ 200×200 px`, skipping logos repeated on `> 3` pages):
+
+- Resizes saved assets to max `1280 px` wide inside `data/kb_assets/<docId>/` (so Discord can attach the actual chart/table image directly!).
+- Emits `[ImageAsset: <docId>/page-N-img-M.png]` + `> [Diagram: ...]` markers parsed into LanceDB's `imagePaths` column.
+- Supports both OpenAI-compatible LM Studio (`/v1`) and Ollama (`/api/chat`), automatic **retries with adaptive `max_tokens` (`2048 → 3584 → 4096`)** for reasoning models, and incremental **`--recaption-empty`** recovery.
 
 ```bash
-pip install pymupdf requests
-ollama pull qwen3-vl:8b   # or gemma3:12b
+# 1. Extract native text + save/caption unique images via LM Studio
+.venv/bin/python3 scripts/extractPdfImagesVlm.py \
+  "docs/guides/The Complete BGS Guide v4.pdf" \
+  docs/guides/bgs-guide-v4.md \
+  --doc-id bgs-complete-guide-v4 \
+  --host http://127.0.0.1:1234/v1 \
+  --model qwen/qwen3.5-9b
 
-python3 scripts/pdfToMarkdownVlm.py ./guides/bgsguide.pdf ./docs/guides/bgsguide.md \
-  --model qwen3-vl:8b --dpi 160
+# 2. Retry only any empty '> [Diagram: ]' blocks (saves incrementally after each image)
+.venv/bin/python3 scripts/extractPdfImagesVlm.py \
+  "docs/guides/The Complete BGS Guide v4.pdf" \
+  docs/guides/bgs-guide-v4.md \
+  --doc-id bgs-complete-guide-v4 \
+  --host http://127.0.0.1:1234/v1 \
+  --model qwen/qwen3.5-9b \
+  --recaption-empty
 ```
 
-Each PDF page is rendered to PNG and transcribed into GitHub-Flavored Markdown with:
-- Clean headings, bullet lists, and Markdown tables
-- Exact *Elite Dangerous* terms, percentages, distances, and caps
-- Inline diagram blocks: `> [Diagram: <labels, arrows, thresholds, relationships>]`
+*(Tip: drop decorative cover images like `page-1-img-*.png` so cover art doesn't attach to generic replies.)*
 
-Because diagram descriptions live directly inside the Markdown text, the production Linux server **never needs a vision model**.
+### Full-Page VLM Alternative (`scripts/pdfToMarkdownVlm.py`)
 
-*(Alternative: for huge academic-style PDFs, tools like **Docling** [MIT] or **MinerU** can handle layout/tables locally and leave VLM transcription strictly for cropped diagrams.)*
+For scanned PDFs or pure infographics with no selectable text, run [`scripts/pdfToMarkdownVlm.py`](../../scripts/pdfToMarkdownVlm.py) instead (supports both LM Studio `/v1` and Ollama, plus `--resume`).
+
+*(Note: for offline enrichment via [`utils/ai/enrich.ts`](../../utils/ai/enrich.ts), set `INGEST_LLM_BASE_URL` / `INGEST_LLM_MODEL` to target either Ollama or an OpenAI-compatible server like LM Studio `openai/gpt-oss-20b`. OpenAI `max_tokens` is set to `700` so reasoning models leave room for final content.)*
 
 ---
 

@@ -37,12 +37,14 @@ In [`utils/ai/llm.ts`](../../utils/ai/llm.ts) (`planSubQueries`), `/ask` splits 
 - **BM25 acronym expansion (`expandQueryForFts`):** Appends full terms for Tantivy FTS *only* (without distorting natural phrasing sent to dense embeddings/reranking):
   - `bgs` → `background simulation`, `inf` → `influence`, `rep` → `reputation`, `cz` → `conflict zone`, `bh` → `bounty hunting`, `cb` → `combat bond`, `ax` → `anti-xeno thargoid`, `pp2` → `powerplay 2.0`, `fsd` → `frame shift drive`, `fc` → `fleet carrier`, `pmf` → `player minor faction`, `hazres` → `hazardous resource extraction site`, etc.
 - **Model-aware embedding prefixes (`formatTextForEmbedding` in [`utils/ai/embedding.ts`](../../utils/ai/embedding.ts)):**
-  - `bge-*`: prepends `"Represent this sentence for searching relevant passages: "` to **queries only** (documents stay unprefixed).
+  - `qwen3-embedding*` *(recommended: `dengcao/Qwen3-Embedding-0.6B:Q8_0`, 1024-dim, 639 MB)*: prepends `"Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: "` to **queries only**.
+  - `bge-*`: prepends `"Represent this sentence for searching relevant passages: "` to **queries only**.
   - `nomic-embed-*`: `search_query: ` / `search_document: `.
   - `e5-*`: `query: ` / `passage: `.
   - Truncates defensively at `OLLAMA_EMBED_MAX_CHARS` (default `1850`).
+  - Reads env config dynamically at call time so `dotenv/config` overrides always apply.
 
-> **Critical invariant:** The embedding model (`OLLAMA_EMBED_MODEL`) used on the production server **must match** the model and dimension used when building `data/lancedb/` on your MacBook. `vectorStore.ts` logs an explicit mismatch error if dimensions diverge.
+> **Critical invariant:** The embedding model (`EMBED_MODEL` / `OLLAMA_EMBED_MODEL`) used at query time **must match** the model and dimension used when building `data/lancedb/`. `vectorStore.ts` logs an explicit mismatch error if dimensions diverge.
 
 ---
 
@@ -55,7 +57,8 @@ Implemented in [`utils/ai/vectorStore.ts`](../../utils/ai/vectorStore.ts) (`hybr
 - **Rank fusion:** Built-in `lancedb.rerankers.RRFReranker.create(60)` merges both rankings cleanly.
 - **Multi-step merge (`retrieveMultiStepKnowledgeBase` in [`utils/ai/tools.ts`](../../utils/ai/tools.ts)):**
   - Runs hybrid search in parallel for each sub-query (`perQueryLimit = 12`).
-  - Deduplicates chunks by `id` and awards a **cross-subquery hit bonus** (`+10%` per additional sub-query matched, capped at `+25%`).
+  - Uses **round-robin selection per sub-query** (after per-subquery priority/recency boosting) so every angle of a compound question gets guaranteed slots in the final context instead of one broad sub-query starving another.
+  - Awards a mild **cross-subquery hit bonus** (`+6%` per additional sub-query matched, capped at `+15%`).
   - Calls `table.checkoutLatest()` before searching so live updates become visible without restarting the bot.
   - Falls back gracefully to dense vector search if an older table lacks an FTS index (logging a clear `--rebuild-index` hint).
 
@@ -66,17 +69,18 @@ Implemented in [`utils/ai/vectorStore.ts`](../../utils/ai/vectorStore.ts) (`hybr
 Implemented in [`utils/ai/reranker.ts`](../../utils/ai/reranker.ts):
 
 1. **Pluggable Reranker (`AI_RERANKER`):**
-   - `none` *(default — `NoopReranker`)*: Uses scaled LanceDB RRF scores (`min(1, rrfScore * 30)`) with **0 MB extra RAM**.
+   - `none` *(default — `NoopReranker`)*: Uses scaled LanceDB RRF scores (`min(0.95, rrfScore * 20)`) with **0 MB extra RAM** — avoids saturating multiple top hits at `1.000` so priority, recency, and coverage bonuses differentiate cleanly.
    - `onnx` *(`LocalOnnxReranker`)*: Dynamically imports `@huggingface/transformers` and scores `[query, chunk]` pairs on CPU with quantized `Xenova/ms-marco-MiniLM-L-6-v2` (sigmoid-normalized to `[0, 1]`).
 2. **Bounded Version / Priority / Recency Multiplier (`computePriorityRecencyMultiplier`):**
    $$\text{Multiplier} = \operatorname{clamp}_{[0.92,\, 1.25]}\!\Bigl(1 + \underbrace{\frac{\text{priority}-5}{5}\cdot 0.12}_{\text{authority}} + \underbrace{0.10 \cdot e^{-\text{ageDays}/540}}_{\text{recency}} + \underbrace{\min(0.03,\, \log_{10}(\text{version})\cdot 0.01)}_{\text{version}}\Bigr)$$
    Bounded so an irrelevant newer guide can never outrank a genuinely relevant older one, while a newer/higher-priority version of the same topic always wins ties.
-3. **Score Gate (`applyScoreGate`):**
+3. **Score Gate (`applyScoreGate`) + Lexical Topic Coverage (`hasLexicalTopicCoverage`):**
    - Default minimum: `0.30` (`none`/RRF) or `0.35` (`onnx`).
-   - If the best hit falls below threshold, `/ask` **refuses to force bad chunks into the LLM** and falls back to LangSearch web search (or reports clearly that no confident match was found).
+   - Checks both RRF score (`topRrf * 20 < minScore`) **and** whether top chunks actually contain distinctive sub-query terms (≥60% match). Catches rank-only RRF false positives (e.g., BGS chunks ranking high for an Anti-Xeno ship build question when no AX docs exist locally).
+   - If the best hit fails the gate, `/ask` falls back to LangSearch web search (or reports clearly that no confident match was found).
 4. **Adjacent Chunk Expansion:**
    If the #1 accepted chunk is shorter than `700` chars, pulls `±1` neighboring chunk from the same `docId` to avoid cut-off explanations or missing table rows.
 5. **Targeted Web Gap-Fill:**
-   If one sub-query in a multi-part question had weak/no local hits while others succeeded, and `LANGSEARCH_API_KEY` is set, `/ask` fetches `2` web snippets for *only* that missing sub-query and labels the answer origin `Guides + Web`.
+   If one or more sub-queries fail score or lexical coverage while others succeeded, and `LANGSEARCH_API_KEY` is set, `/ask` fetches up to `3` web snippets covering up to `2` missed sub-queries and labels the answer origin `Guides + Web`. Raw-URL titles from LangSearch are formatted cleanly (e.g., `wiki.antixenoinitiative.com/en/builds`).
 
 > **Note on LangSearch:** LangSearch sunset its standalone Rerank API (`langsearch-reranker-v1`). [`utils/ai/webSearch.ts`](../../utils/ai/webSearch.ts) uses LangSearch solely for web search fallback and returns structured titles + URLs for clickable Discord citations.
