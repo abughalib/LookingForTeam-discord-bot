@@ -10,6 +10,7 @@ import askAi from "./commandInteractions/askAi";
 import { Colonization } from "./commandInteractions/colonization";
 import defaultReply from "./commandInteractions/defaultReply";
 import eliteServerTickInfo from "./commandInteractions/eliteServerTick";
+import fullHelpReply from "./commandInteractions/fullHelpReply";
 import helpReply from "./commandInteractions/helpReply";
 import pingReply from "./commandInteractions/ping";
 import systemDeath from "./commandInteractions/systemDeath";
@@ -100,6 +101,9 @@ async function interactionCommandHandler(
       break;
     case AppSettings.BOT_ELITE_SERVER_TICK_INFO:
       await eliteServerTickInfo(interaction);
+      break;
+    case AppSettings.BOT_MAIN_HELP_COMMAND_NAME:
+      await fullHelpReply(interaction);
       break;
     case AppSettings.BOT_HELP_COMMAND_NAME:
       await helpReply(interaction);

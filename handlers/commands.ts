@@ -487,6 +487,10 @@ async function setCommands(client: Client) {
       ],
     },
     {
+      name: AppSettings.BOT_MAIN_HELP_COMMAND_NAME,
+      description: AppSettings.INTERACTION_MAIN_HELP_DESC,
+    },
+    {
       name: AppSettings.BOT_HELP_COMMAND_NAME,
       description: AppSettings.INTERACTION_HELP_DESC,
       description_localizations:
@@ -500,7 +504,7 @@ async function setCommands(client: Client) {
     },
     {
       name: AppSettings.BOT_ASK_AI_COMMAND_NAME,
-      description: "Ask the Looking For Team bot a question",
+      description: "Ask an Elite Dangerous question (guides, live ticks, systems, & web)",
       options: [
         {
           name: AppSettings.INTERACTION_ASK_AI_QUESTION_ID,

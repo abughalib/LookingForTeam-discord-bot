@@ -1,66 +1,72 @@
-import { CommandInteraction, EmbedBuilder, MessageFlags } from "discord.js";
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  CommandInteraction,
+  EmbedBuilder,
+  MessageFlags,
+} from "discord.js";
 import { AppSettings } from "../../../utils/settings";
 
 /**
- * Replies with a clean, plain-English quick guide covering all bot features.
+ * Ephemeral, focused guide for creating and managing `/wing` posts (`/winghelp`).
  */
 async function helpReply(interaction: CommandInteraction): Promise<void> {
   await interaction
     .deferReply({ flags: MessageFlags.Ephemeral })
     .catch((err) => {
-      console.error(`Error in Help deferReply: ${err}`);
+      console.error(`Error in /winghelp deferReply: ${err}`);
     });
 
   const embed = new EmbedBuilder()
     .setColor(AppSettings.EMBED_TICK_COLOR)
     .setTitle(AppSettings.BOT_HELP_REPLY_TITLE)
     .setDescription(
-      "Here's everything I can help you with — no special codes or math required!\n" +
-        "When typing a command, just pick from the **pop-up suggestions** whenever you see them.",
+      "Post a wing request in seconds — no special codes or timezone math required!\n" +
+        "Just pick from the **pop-up suggestions** as you type, or enter your own text.",
     )
     .addFields(
       {
-        name: "🚀 Find a Crew — `/wing`",
+        name: "🚀 Main Options",
         value:
-          "Post a wing so other players can tap **Join** to request a spot.\n" +
           "• **`platform`** *(required)* — PC, Xbox, or PlayStation.\n" +
-          "• **`activity`** — Pick from 28 activities (Mining, Operations, Bounty Hunting…) or type your own.\n" +
+          "• **`activity`** — Choose from **28 activities** (Mining, Operations, Bounty Hunting, AX, Exploration, BGS…) or type your own.\n" +
           "• **`location`** — Star system (leave blank for *Anywhere*).\n" +
-          "• **`when`** — Pick **Now**, **In 30 minutes**, **In 1 hour**, or type `1h 30m` or `20:00 UTC`.\n" +
-          "• **`duration`** — How long you'll play (pick from the list, or type `45m`, `2h 30m`, etc.).\n" +
-          "• **`spots`**, **`game_mode`**, **`extra`** — Open spots, Open/Private Group, and any notes (voice chat, ship, etc.).\n" +
-          "*Example:* `/wing platform:PC activity:Bounty Hunting location:Sol when:30m duration:2h`",
+          "• **`when`** — Pick **Now**, **In 30m**, **In 1h**, or type `1h 30m`, `45 min`, or `20:00 UTC`.\n" +
+          "• **`duration`** — Play length (pick a preset or type `45m`, `2h 30m`, etc.). Total `when + duration` max is **10 hours**.\n" +
+          "• **`spots`** — Open slots (max **4** for standard wings; larger groups allowed for Open/Operations activities).\n" +
+          "• **`game_mode`** & **`extra`** — Open Play / Private Group and any notes (voice chat, ship, requirements).",
       },
       {
-        name: "⏱️ Server Tick & BGS Tools",
+        name: "⚙️ Optional Details",
         value:
-          "• **`/lastservertick`** — Latest tick, next estimated tick window, and trend graph (defaults to Sol, or pick any system!).\n" +
-          "• **`/systemfaction`** — Current factions, influence %, and states in a system.\n" +
-          "• **`/factionhistory`** — Graph of faction influence over the last 1–100 days.\n" +
-          "• **`/systemtraffic`** — Recent ship traffic breakdown.\n" +
-          "• **`/systemdeath`** — Recent player deaths in a system.",
+          "• **`sub_activity`** — Specific scenario or focus (e.g., *Core Mining*, *High CZ*).\n" +
+          "• **`difficulty`** — Easy, Normal, or Hard.\n" +
+          "• **`game_version`** — Odyssey, Horizons 4.0, Horizons 3.8, or Any.\n" +
+          "• **`colonization_project`** — Pick an active project to auto-fill the system and build progress.\n" +
+          "*Example:* `/wing platform:PC activity:Operations location:Sol when:30m duration:2h`",
       },
       {
-        name: "🏗️ System Colonization & Extras",
+        name: "🤝 How Joining & Approvals Work",
         value:
-          "• **`/colonization_help`** — Full guide to adding, listing, joining, and updating colonization builds.\n" +
-          "• **`/ask`** — Ask an Elite Dangerous question.\n" +
-          "• **`/ping`** — Check if the bot is online.",
-      },
-      {
-        name: "💡 Helpful Tips",
-        value:
-          "• **No timezone math!** Discord automatically shows start/end times and ticks in *your* local time.\n" +
-          "• **Joining a wing?** Tap **Join**. The creator reviews it under **Requests**. If DMs are closed, tap **Join** or **Check status** again to check.\n" +
-          "• **Plans changed?** Tap **Leave** to cancel or free up your spot. Creators and channel moderators can tap **Close**.",
+          "• **Players:** Tap **`Join`** to send a request (changes to **`Check status`** when the wing is **FULL**). Tap **`Leave`** anytime to cancel your request or free up a spot.\n" +
+          "• **Wing Creator:** Tap **`Requests`** (shows pending count like `Requests (2)`) to open a **private approval menu** with **`Accept`** and **`Decline`**. Accepted players are notified automatically (even if DMs are closed — they can also tap **`Check status`**).\n" +
+          "• **Ending Early:** Creators and channel moderators can tap **`Close`** to lock the card immediately.",
       },
     )
     .setFooter({ text: AppSettings.BOT_HELP_REPLY_FOOTER_NOTE });
 
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId(AppSettings.BUTTON_DISMISS_ID)
+      .setLabel(AppSettings.BUTTON_CLOSE_LABEL)
+      .setStyle(ButtonStyle.Secondary),
+  );
+
   await interaction
-    .editReply({ embeds: [embed] })
+    .editReply({ embeds: [embed], components: [row] })
     .catch((err) => {
-      console.error(`Error in Help editReply: ${err}`);
+      console.error(`Error in /winghelp editReply: ${err}`);
     });
 }
 

@@ -89,6 +89,7 @@ export class AppSettings {
   static readonly BOT_ELITE_SERVER_TICK_INFO = "lastservertick";
   static readonly BOT_SYSTEM_DEATH_COMMAND_NAME = "systemdeath";
   static readonly BOT_HELP_COMMAND_NAME = "winghelp";
+  static readonly BOT_MAIN_HELP_COMMAND_NAME = "help";
   static readonly BOT_PING_COMMAND_NAME = "ping";
   static readonly BOT_COLONIZATION_ADD_COMMAND_NAME = "colonization_add";
   static readonly BOT_COLONIZATION_REMOVE_COMMAND_NAME = "colonization_remove";
@@ -145,8 +146,10 @@ export class AppSettings {
     "Star system name (e.g. Sol, Shinrarta Dezhra)";
   static readonly INTERACTION_TICK_SYSTEM_NAME_DESC =
     "Star system to check (optional — defaults to Sol)";
+  static readonly INTERACTION_MAIN_HELP_DESC =
+    "Show a complete guide to all bot commands and features";
   static readonly INTERACTION_HELP_DESC =
-    "Show a simple guide to all commands and tips";
+    "Show a detailed guide to creating and managing /wing posts";
   static readonly INTERACTION_PING_DESC = "Check if the bot is online";
   static readonly INTERACTION_ASK_AI_QUESTION_ID = "question";
   static readonly INTERACTION_ASK_AI_QUESTION_DESC =
@@ -374,9 +377,9 @@ export class AppSettings {
 
   /// BOT REPLY VALUES
   static readonly BOT_ELITE_SERVER_TICK_INFO_TITLE = "Server Tick Tracker";
-  static readonly BOT_HELP_REPLY_TITLE = "Looking For Team — Quick Guide";
+  static readonly BOT_HELP_REPLY_TITLE = "Looking For Team — Wing Guide";
   static readonly BOT_HELP_REPLY_FOOTER_NOTE =
-    "Tip: Active team posts auto-remove when the session ends (or on bot restart).";
+    "Tip: Expired wing cards close automatically — even after a bot restart. Need other commands? Try /help.";
   static readonly BOT_PING_REPLY = "Bots never sleep! I'm online and ready.";
 
   // Available Game Versions
