@@ -7,7 +7,7 @@ import {
   cacheSystemTraffic,
   getSystemTrafficFromCache,
 } from "../../../utils/database";
-import EDSM from "../../../utils/edsm";
+import EDSM, { normalizeSystemTraffic } from "../../../utils/edsm";
 import { getEliteShipAndCount, parseCachedJson } from "../../../utils/helpers";
 import { SystemTrafficInfo } from "../../../utils/models";
 import { AppSettings } from "../../../utils/settings";
@@ -55,14 +55,14 @@ async function systemTraffic(
     return;
   }
 
-  if (!systemTrafficInfo.breakdown || !systemTrafficInfo.traffic) {
+  if (!systemTrafficInfo.traffic) {
     await interaction
       .editReply({
         content: `EDSM doesn't have any ship traffic reports for **${systemName}** yet.`,
         components: [dismissButton],
       })
       .catch((err) => {
-        console.error("Error in System Traffic Info (no breakdown):", err);
+        console.error("Error in System Traffic Info (no traffic):", err);
       });
     return;
   }
@@ -82,9 +82,9 @@ async function systemTraffic(
 
   const listFieldValue: string[] = [
     systemTrafficInfo.name,
-    systemTrafficInfo.traffic.day.toString(),
-    systemTrafficInfo.traffic.week.toString(),
-    systemTrafficInfo.traffic.total.toString(),
+    String(systemTrafficInfo.traffic.day ?? 0),
+    String(systemTrafficInfo.traffic.week ?? 0),
+    String(systemTrafficInfo.traffic.total ?? 0),
     ...shipsAndCount.shipCount.slice(0, maxDirectShips),
   ];
 
@@ -119,12 +119,13 @@ async function getSystemTrafficInfo(
 ): Promise<SystemTrafficInfo | null> {
   const cached = await getSystemTrafficFromCache(systemName);
   if (cached) {
-    const parsed = parseCachedJson<SystemTrafficInfo>(
+    const parsed = parseCachedJson<unknown>(
       cached.data,
       `systemTraffic:${systemName}`,
     );
-    if (parsed) {
-      return parsed;
+    const normalized = normalizeSystemTraffic(parsed);
+    if (normalized && normalized.traffic) {
+      return normalized;
     }
   }
 

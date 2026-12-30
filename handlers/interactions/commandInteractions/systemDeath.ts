@@ -49,9 +49,9 @@ async function systemDeath(
   const listFieldHeading = ["System Name", ...AppSettings.SYSTEM_TIMELINE];
   const listFieldValues = [
     deathInfo.name,
-    deathInfo.deaths.day,
-    deathInfo.deaths.week,
-    deathInfo.deaths.total,
+    String(deathInfo.deaths.day ?? 0),
+    String(deathInfo.deaths.week ?? 0),
+    String(deathInfo.deaths.total ?? 0),
   ];
 
   const embeddedMessage = embedMessage(

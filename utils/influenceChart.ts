@@ -108,7 +108,11 @@ async function createInfluenceChart(
   const datasets: InfluenceDataset[] = [];
 
   for (const faction of factions) {
-    if (faction.influence < 0.01 || !faction.influenceHistory) {
+    if (
+      faction.influence < 0.01 ||
+      !faction.influenceHistory ||
+      Array.isArray(faction.influenceHistory)
+    ) {
       continue;
     }
 

@@ -10,7 +10,7 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "test:unit": "jest --testPathPatterns=\"(database(\\.simple|\\.filters)?|system-info-cache|helpers|influenceChart|wing(Helpers|Card|Buttons)|colonizationView|embedUtils|activities|autocomplete|edServerTick|tickChart|aiIngest|aiQueryProcessor|aiReranker|aiConcurrency|aiGemini)\\.test\\.ts$\"",
+    "test:unit": "jest --testPathPatterns=\"(database(\\.simple|\\.filters)?|system-info-cache|helpers|influenceChart|wing(Helpers|Card|Buttons)|colonizationView|embedUtils|activities|autocomplete|edServerTick|tickChart|edsm|aiIngest|aiQueryProcessor|aiReranker|aiConcurrency|aiGemini)\\.test\\.ts$\"",
     "test:integration": "jest --testPathPatterns=\"(comprehensive|integration\\.simple|wingStore)\\.test\\.ts$\"",
     "eval:rag": "ts-node scripts/evalRag.ts",
     "kb:embed": "bash scripts/embedDocs.sh",

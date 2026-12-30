@@ -13,10 +13,14 @@ function getEliteShipAndCount(systemTrafficInfo: SystemTrafficInfo): ShipsInfo {
   const shipNames: string[] = [];
   const shipCount: string[] = [];
 
-  if (systemTrafficInfo.breakdown) {
-    const entries = Object.entries(systemTrafficInfo.breakdown).sort(
-      ([, a], [, b]) => b - a,
-    );
+  if (
+    systemTrafficInfo.breakdown &&
+    typeof systemTrafficInfo.breakdown === "object" &&
+    !Array.isArray(systemTrafficInfo.breakdown)
+  ) {
+    const entries = Object.entries(systemTrafficInfo.breakdown)
+      .filter(([, count]) => typeof count === "number" && Number.isFinite(count) && count > 0)
+      .sort(([, a], [, b]) => b - a);
     for (const [shipName, count] of entries) {
       shipNames.push(shipName);
       shipCount.push(count.toString());
