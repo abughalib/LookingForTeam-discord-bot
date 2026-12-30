@@ -153,7 +153,7 @@ async function setCommands(client: Client) {
     },
     {
       name: AppSettings.BOT_SYSTEM_FACTION_INFO_COMMAND_NAME,
-      description: CommandLocalizations.SYTEM_FACTION_INFO_DESCRIPTION["en-US"],
+      description: AppSettings.INTERACTION_SYSTEM_FACTION_DESC,
       description_localizations:
         CommandLocalizations.SYTEM_FACTION_INFO_DESCRIPTION,
       options: [
@@ -162,6 +162,14 @@ async function setCommands(client: Client) {
           description: AppSettings.INTERACTION_SYSTEM_NAME_DESC,
           required: true,
           type: ApplicationCommandOptionType.String,
+        },
+        {
+          name: AppSettings.INTERACTION_DAY_NAME_ID,
+          description: AppSettings.INTERACTION_DAY_DESC,
+          required: false,
+          type: ApplicationCommandOptionType.Number,
+          min_value: 1,
+          max_value: 100,
         },
       ],
     },
@@ -412,26 +420,6 @@ async function setCommands(client: Client) {
           description: AppSettings.INTERACTION_COLONIZATION_NOTES_DESC,
           required: false,
           type: ApplicationCommandOptionType.String,
-        },
-      ],
-    },
-    {
-      name: AppSettings.BOT_SYSTEM_FACTION_HISTORY_COMMAND_NAME,
-      description: AppSettings.INTERACTION_FACTION_HISTROY_DESC,
-      options: [
-        {
-          name: AppSettings.INTERACTION_SYSTEM_NAME_ID,
-          description: AppSettings.INTERACTION_SYSTEM_NAME_DESC,
-          required: true,
-          type: ApplicationCommandOptionType.String,
-        },
-        {
-          name: AppSettings.INTERACTION_DAY_NAME_ID,
-          description: AppSettings.INTERACTION_DAY_DESC,
-          required: false,
-          type: ApplicationCommandOptionType.Number,
-          min_value: 1,
-          max_value: 100,
         },
       ],
     },

@@ -47,8 +47,7 @@ async function fullHelpReply(interaction: CommandInteraction): Promise<void> {
         name: "⏱️ Server Tick & System Intel",
         value:
           "• **`/lastservertick [system]`** — Latest tick, next estimated tick window, and trend graph (defaults to Sol; autocomplete any tracked system).\n" +
-          "• **`/systemfaction <system>`** — Live controlling faction, influence %, and active states.\n" +
-          "• **`/factionhistory <system> [days]`** — Influence trend graph over 1–100 days (default 10).\n" +
+          "• **`/systemfaction <system> [days]`** — Live controlling faction, influence %, states, and 1–100 day trend graph (default 10).\n" +
           "• **`/systemtraffic <system>`** — Recent ship traffic breakdown.\n" +
           "• **`/systemdeath <system>`** — Recent Commander deaths in a system.",
       },

@@ -1,5 +1,6 @@
 import { httpsRequest } from "./httpsRequest";
 import { AppSettings } from "./settings";
+import { sharedApiCache } from "./apiCache";
 
 export interface EdServerTickSystem {
   system_address: number;
@@ -78,29 +79,36 @@ class EdServerTickClient {
     }
 
     const safeLimit = Math.min(25, Math.max(1, Math.floor(limit)));
-    const url = `${AppSettings.EDSERVERTICK_API_BASE_URL}/systems/suggest?q=${encodeURIComponent(trimmed)}&limit=${safeLimit}`;
-    const data = await EdServerTickClient.fetchJson<EdServerTickSystem[]>(
-      url,
-      `suggest (${trimmed})`,
-      timeoutMs,
+    const cacheKey = `edservertick:suggest:${trimmed.toLowerCase()}:${safeLimit}`;
+    const cached = await sharedApiCache.getOrFetch(
+      cacheKey,
+      AppSettings.EDSERVERTICK_SUGGEST_CACHE_TTL_MS,
+      async () => {
+        const url = `${AppSettings.EDSERVERTICK_API_BASE_URL}/systems/suggest?q=${encodeURIComponent(trimmed)}&limit=${safeLimit}`;
+        const data = await EdServerTickClient.fetchJson<EdServerTickSystem[]>(
+          url,
+          `suggest (${trimmed})`,
+          timeoutMs,
+        );
+        if (!Array.isArray(data)) {
+          return null;
+        }
+        return data.filter(
+          (item) =>
+            item &&
+            typeof item.system_address === "number" &&
+            Number.isFinite(item.system_address) &&
+            typeof item.name === "string" &&
+            item.name.length > 0,
+        );
+      },
     );
 
-    if (!Array.isArray(data)) {
-      return [];
-    }
-
-    return data.filter(
-      (item) =>
-        item &&
-        typeof item.system_address === "number" &&
-        Number.isFinite(item.system_address) &&
-        typeof item.name === "string" &&
-        item.name.length > 0,
-    );
+    return cached ?? [];
   }
 
   /**
-   * Fetches the predicted next tick window for a system address.
+   * Fetches the predicted next tick window for a system address (cached 15m).
    */
   async getTickPrediction(
     systemAddress: number,
@@ -110,22 +118,27 @@ class EdServerTickClient {
       return null;
     }
 
-    const url = `${AppSettings.EDSERVERTICK_API_BASE_URL}/systems/${encodeURIComponent(String(systemAddress))}/tick-prediction`;
-    const data = await EdServerTickClient.fetchJson<EdServerTickPrediction | null>(
-      url,
-      `prediction (${systemAddress})`,
-      timeoutMs,
+    const cacheKey = `edservertick:prediction:${systemAddress}`;
+    return sharedApiCache.getOrFetch(
+      cacheKey,
+      AppSettings.BGS_TICK_CACHE_TTL_MS,
+      async () => {
+        const url = `${AppSettings.EDSERVERTICK_API_BASE_URL}/systems/${encodeURIComponent(String(systemAddress))}/tick-prediction`;
+        const data = await EdServerTickClient.fetchJson<EdServerTickPrediction | null>(
+          url,
+          `prediction (${systemAddress})`,
+          timeoutMs,
+        );
+        if (!data || typeof data.last_tick !== "string") {
+          return null;
+        }
+        return data;
+      },
     );
-
-    if (!data || typeof data.last_tick !== "string") {
-      return null;
-    }
-
-    return data;
   }
 
   /**
-   * Fetches historical detected tick brackets for a system address.
+   * Fetches historical detected tick brackets for a system address (cached 15m).
    */
   async getTickHistory(
     systemAddress: number,
@@ -135,23 +148,30 @@ class EdServerTickClient {
       return [];
     }
 
-    const url = `${AppSettings.EDSERVERTICK_API_BASE_URL}/systems/${encodeURIComponent(String(systemAddress))}/ticks`;
-    const data = await EdServerTickClient.fetchJson<EdServerTickEntry[]>(
-      url,
-      `ticks (${systemAddress})`,
-      timeoutMs,
+    const cacheKey = `edservertick:ticks:${systemAddress}`;
+    const cached = await sharedApiCache.getOrFetch(
+      cacheKey,
+      AppSettings.BGS_TICK_CACHE_TTL_MS,
+      async () => {
+        const url = `${AppSettings.EDSERVERTICK_API_BASE_URL}/systems/${encodeURIComponent(String(systemAddress))}/ticks`;
+        const data = await EdServerTickClient.fetchJson<EdServerTickEntry[]>(
+          url,
+          `ticks (${systemAddress})`,
+          timeoutMs,
+        );
+        if (!Array.isArray(data)) {
+          return null;
+        }
+        return data.filter(
+          (entry) =>
+            entry &&
+            typeof entry.tick_lower === "string" &&
+            typeof entry.tick_upper === "string",
+        );
+      },
     );
 
-    if (!Array.isArray(data)) {
-      return [];
-    }
-
-    return data.filter(
-      (entry) =>
-        entry &&
-        typeof entry.tick_lower === "string" &&
-        typeof entry.tick_upper === "string",
-    );
+    return cached ?? [];
   }
 
   /**

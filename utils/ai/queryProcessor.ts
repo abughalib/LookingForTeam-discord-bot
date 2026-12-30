@@ -81,8 +81,19 @@ export function normalizeQueryKey(query: string): string {
   return query.trim().toLowerCase().replace(/\s+/g, " ").replace(/[?.!]+$/, "");
 }
 
+const FTS_NOISE_WORDS = new Set([
+  "elite", "dangerous", "game", "tell", "about", "what", "when", "where",
+  "which", "whose", "from", "that", "this", "these", "those", "have", "does",
+  "will", "into", "your", "their", "there", "they", "them", "some", "more",
+  "most", "like", "moving", "keep", "stay", "make", "need", "should", "would",
+  "could", "state", "states", "system", "effects", "effect", "triggers",
+  "trigger", "changes", "change", "overview", "mechanics", "guide", "explain",
+]);
+
 /**
- * Expands Elite Dangerous acronyms for BM25 full-text recall.
+ * Expands Elite Dangerous acronyms for BM25 full-text recall and trims
+ * corpus-wide boilerplate terms that otherwise drown out specific topics
+ * (e.g., "boom" and "investment" getting buried under "elite dangerous state").
  */
 export function expandQueryForFts(query: string): string {
   const cleaned = query.trim();
@@ -90,12 +101,24 @@ export function expandQueryForFts(query: string): string {
   const lower = cleaned.toLowerCase();
 
   for (const [pattern, expansion] of ED_GLOSSARY) {
+    // Only expand acronyms when distinctive terms benefit (skip expanding bare "bgs"
+    // into "background simulation" if the user already has specific mechanic words)
+    if (pattern.source === "\\bbgs\\b" && /\b(boom|bust|famine|outbreak|lockdown|investment|war|election|retreat|expansion|blight|drought|pirate|holiday|liberty|unrest)\b/i.test(lower)) {
+      continue;
+    }
     if (pattern.test(cleaned) && !lower.includes(expansion.toLowerCase())) {
       additions.push(expansion);
     }
   }
 
-  return additions.length > 0 ? `${cleaned} ${additions.join(" ")}` : cleaned;
+  const rawTokens = lower
+    .replace(/[^a-z0-9\s.'-]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 2);
+  const focusedTokens = rawTokens.filter((w) => !FTS_NOISE_WORDS.has(w));
+  const baseTerms = focusedTokens.length > 0 ? focusedTokens.join(" ") : cleaned;
+
+  return additions.length > 0 ? `${baseTerms} ${additions.join(" ")}` : baseTerms;
 }
 
 function cleanSystemCandidate(raw: string): string | undefined {
@@ -265,18 +288,19 @@ export function decomposeQueryDeterministic(rawQuestion: string): string[] {
     new RegExp(`\\b${s}\\b`, "i").test(lower),
   );
 
-  // If the question mentions both general BGS and specific states/economy, split them
+  // If the question mentions both general BGS and specific states/economy, split crisply
+  // without bloating queries with boilerplate terms that drown BM25.
   const mentionsBgs = /\b(bgs|background simulation)\b/i.test(lower);
   const mentionsEconomy = /\b(econom(?:y|ic)|market|commodity|trade|price)\b/i.test(lower);
 
   if (mentionsBgs && (matchedStates.length > 0 || mentionsEconomy)) {
-    add("Elite Dangerous BGS background simulation overview");
+    add("background simulation BGS overview");
   }
   for (const state of matchedStates.slice(0, 2)) {
-    add(`Elite Dangerous BGS ${state} state effects and how it triggers or changes`);
+    add(`${state} preserve extend get into out of`);
   }
   if (mentionsEconomy && matchedStates.length === 0) {
-    add("Elite Dangerous BGS economy states market effects");
+    add("economy states market trade");
   }
 
   // Keep original query as fallback/anchor if we didn't split meaningfully

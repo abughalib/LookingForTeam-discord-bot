@@ -8,12 +8,16 @@ export class AppSettings {
   static readonly HELP_MESSAGE_DISMISS_TIMEOUT = 180 * 1000; // 3 Minutes
   static readonly ERROR_MESSAGE_DISMISS_TIMEOUT = 60 * 1000; // 1 Minute
   static readonly DEFAULT_RAVENCOLONIAL_TIMEOUT = 6 * 60 * 60 * 1000; // 6 Hours
-  static readonly DEFAULT_EDSM_TRAFFIC_TIMEOUT = 60 * 60 * 1000; // 1 Hour
-  static readonly DEFAULT_SYSTEM_INFO_CACHE_MAX_AGE_HOURS = 24;
+  static readonly DEFAULT_EDSM_TRAFFIC_TIMEOUT = 2 * 60 * 60 * 1000; // 2 Hours
+  static readonly EDSM_FACTIONS_CACHE_TTL_MS = 3 * 60 * 60 * 1000; // 3 Hours
+  static readonly EDSM_DEATHS_CACHE_TTL_MS = 2 * 60 * 60 * 1000; // 2 Hours
+  static readonly EDSM_SERVER_STATUS_CACHE_TTL_MS = 5 * 60 * 1000; // 5 Minutes
+  static readonly DEFAULT_SYSTEM_INFO_CACHE_MAX_AGE_HOURS = 24 * 30; // 30 Days
   static readonly DEFAULT_HTTP_TIMEOUT_MS = 10 * 1000; // 10 Seconds
   static readonly RAVENCOLONIAL_HTTP_TIMEOUT_MS = 5 * 1000; // 5 Seconds
   static readonly ENRICHMENT_HTTP_TIMEOUT_MS = 2500; // 2.5 Seconds
-  static readonly BGS_TICK_CACHE_TTL_MS = 10 * 60 * 1000; // 10 Minutes
+  static readonly BGS_TICK_CACHE_TTL_MS = 15 * 60 * 1000; // 15 Minutes
+  static readonly EDSERVERTICK_SUGGEST_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 Hours
   static readonly AI_REQUEST_TIMEOUT_MS = 60 * 1000; // 60 Seconds
   static readonly AI_USER_COOLDOWN_MS = 15 * 1000; // 15 Seconds
   static readonly AI_ANSWER_CACHE_TTL_MS = 15 * 60 * 1000; // 15 Minutes
@@ -84,7 +88,6 @@ export class AppSettings {
   // Interaction commands for the bot.
   static readonly BOT_WING_COMMAND_NAME = "wing";
   static readonly BOT_SYSTEM_FACTION_INFO_COMMAND_NAME = "systemfaction";
-  static readonly BOT_SYSTEM_FACTION_HISTORY_COMMAND_NAME = "factionhistory";
   static readonly BOT_SYSTEM_TRAFFIC_COMMAND_NAME = "systemtraffic";
   static readonly BOT_ELITE_SERVER_TICK_INFO = "lastservertick";
   static readonly BOT_SYSTEM_DEATH_COMMAND_NAME = "systemdeath";
@@ -140,8 +143,8 @@ export class AppSettings {
     "colonization_update";
 
   // Interaction field description
-  static readonly INTERACTION_FACTION_HISTROY_DESC =
-    "View a system's faction influence graph over time";
+  static readonly INTERACTION_SYSTEM_FACTION_DESC =
+    "View a system's factions, influence %, states, and history graph";
   static readonly INTERACTION_SYSTEM_NAME_DESC =
     "Star system name (e.g. Sol, Shinrarta Dezhra)";
   static readonly INTERACTION_TICK_SYSTEM_NAME_DESC =

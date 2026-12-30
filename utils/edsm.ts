@@ -9,6 +9,7 @@ import {
 } from "./models";
 import { cacheSystemInfo, getSystemInfoFromCacheWithAge } from "./database";
 import { httpsRequest } from "./httpsRequest";
+import { sharedApiCache } from "./apiCache";
 
 /*
   EDSM API v1 Queries & safe deserialization/normalization.
@@ -183,11 +184,16 @@ class EDSM {
     return EDSM.fetchJson<SystemFactionInfo>(url, `faction (${systemName})`);
   }
 
-  // Elite Dangerous server status
+  // Elite Dangerous server status (cached 5m in memory)
   async eliteServerStatus(): Promise<ServerStatusModel | null> {
-    return EDSM.fetchJson<ServerStatusModel>(
-      AppSettings.BOT_ELITE_SERVER_FETCH_URL,
-      "server status",
+    return sharedApiCache.getOrFetch(
+      "edsm:server-status",
+      AppSettings.EDSM_SERVER_STATUS_CACHE_TTL_MS,
+      () =>
+        EDSM.fetchJson<ServerStatusModel>(
+          AppSettings.BOT_ELITE_SERVER_FETCH_URL,
+          "server status",
+        ),
     );
   }
 
@@ -207,43 +213,77 @@ class EDSM {
     return normalizeSystemTraffic(raw);
   }
 
+  // Elite Dangerous system Death info (cached 2h in memory + stale fallback)
   async getSystemDeath(
     systemName: string,
     timeoutMs: number = AppSettings.DEFAULT_HTTP_TIMEOUT_MS,
     systemId?: number,
   ): Promise<SystemDeath | null> {
-    const params = buildSystemParams(systemName, systemId);
-    const url = `${AppSettings.BOT_SYSTEM_DEATHS_INFO_FETCH_URL}?${params.toString()}`;
-    const raw = await EDSM.fetchJson<unknown>(
-      url,
-      `death (${systemName})`,
-      timeoutMs,
+    const cacheKey = `edsm:deaths:${systemName.trim().toLowerCase()}:${systemId ?? ""}`;
+    return sharedApiCache.getOrFetch(
+      cacheKey,
+      AppSettings.EDSM_DEATHS_CACHE_TTL_MS,
+      async () => {
+        const params = buildSystemParams(systemName, systemId);
+        const url = `${AppSettings.BOT_SYSTEM_DEATHS_INFO_FETCH_URL}?${params.toString()}`;
+        const raw = await EDSM.fetchJson<unknown>(
+          url,
+          `death (${systemName})`,
+          timeoutMs,
+        );
+        return normalizeSystemDeath(raw);
+      },
     );
-    return normalizeSystemDeath(raw);
   }
 
+  // Elite Dangerous system Factions + optional History (cached 3h in memory + stale fallback)
   async getSystemFactionInfo(
     systemName: string,
     showHistory: number = 0,
     systemId?: number,
   ): Promise<SystemFactionInfo | null> {
-    const raw = await this.fetchSystemFactionInfo(systemName, showHistory, systemId);
+    const normalizedName = systemName.trim().toLowerCase();
+    const historyKey = `edsm:factions:${normalizedName}:${systemId ?? ""}:1`;
+    const baseKey = `edsm:factions:${normalizedName}:${systemId ?? ""}:0`;
 
-    if (!raw || typeof raw !== "object" || Array.isArray(raw) || !raw.id) {
-      return null;
+    // Reuse cached full history response when caller only needs current factions
+    if (showHistory === 0) {
+      const cachedHistory = sharedApiCache.get<SystemFactionInfo>(historyKey);
+      if (cachedHistory?.fresh) {
+        return cachedHistory.value;
+      }
     }
 
-    return {
-      id: raw.id,
-      ...(raw.id64 !== undefined ? { id64: raw.id64 } : {}),
-      name: raw.name,
-      ...(typeof raw.url === "string" ? { url: raw.url } : {}),
-      controllingFaction:
-        raw.controllingFaction && typeof raw.controllingFaction === "object"
-          ? raw.controllingFaction
-          : null,
-      factions: Array.isArray(raw.factions) ? raw.factions.map(normalizeFaction) : [],
-    };
+    const cacheKey = showHistory ? historyKey : baseKey;
+    return sharedApiCache.getOrFetch(
+      cacheKey,
+      AppSettings.EDSM_FACTIONS_CACHE_TTL_MS,
+      async () => {
+        const raw = await this.fetchSystemFactionInfo(
+          systemName,
+          showHistory,
+          systemId,
+        );
+
+        if (!raw || typeof raw !== "object" || Array.isArray(raw) || !raw.id) {
+          return null;
+        }
+
+        return {
+          id: raw.id,
+          ...(raw.id64 !== undefined ? { id64: raw.id64 } : {}),
+          name: raw.name,
+          ...(typeof raw.url === "string" ? { url: raw.url } : {}),
+          controllingFaction:
+            raw.controllingFaction && typeof raw.controllingFaction === "object"
+              ? raw.controllingFaction
+              : null,
+          factions: Array.isArray(raw.factions)
+            ? raw.factions.map(normalizeFaction)
+            : [],
+        };
+      },
+    );
   }
 
   static async getSystemInfo(systemName: string): Promise<SystemInfo | null> {

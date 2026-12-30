@@ -22,8 +22,7 @@ A Discord bot built for the **Elite Dangerous** community to organize wings, tra
   - Deep dive: [`features/vector_search/README.md`](features/vector_search/README.md).
 - **Server Tick & System Intel**
   - **`/lastservertick [system]`** — Latest tick, next estimated window, and UTC tick trend graph via `edservertick.de` + QuickChart.
-  - **`/systemfaction <system>`** — Live controlling faction, influence %, and active states.
-  - **`/factionhistory <system> [days]`** — Influence trend chart (1–100 days).
+  - **`/systemfaction <system> [days]`** — Live controlling faction, influence %, states, and 1–100 day influence trend chart.
   - **`/systemtraffic <system>`** & **`/systemdeath <system>`** — Recent ship traffic and Commander deaths.
 - **System Colonization Tracking**
   - `/colonization_add`, `/colonization_list`, `/colonization_progress`, `/colonization_join`, `/colonization_leave`, `/colonization_update`, `/colonization_remove`, `/colonization_help` with autocomplete project names, distance sorting, and cached RavenColonial progress.

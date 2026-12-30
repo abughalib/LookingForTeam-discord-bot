@@ -4,6 +4,7 @@ jest.mock("../utils/httpsRequest", () => ({
   httpsRequest: (...args: any[]) => mockHttpsRequest(...args),
 }));
 
+import { sharedApiCache } from "../utils/apiCache";
 import EdServerTickClient, {
   DEFAULT_TICK_SYSTEM,
 } from "../utils/edServerTick";
@@ -20,6 +21,7 @@ function mockJsonResponse(data: unknown, ok: boolean = true, status: number = 20
 describe("utils/edServerTick", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    sharedApiCache.clear();
   });
 
   it("defaults empty input to Sol without calling suggest", async () => {

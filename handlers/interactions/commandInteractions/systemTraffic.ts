@@ -2,25 +2,62 @@ import {
   ButtonStyle,
   ChatInputCommandInteraction,
   CommandInteraction,
+  EmbedBuilder,
 } from "discord.js";
 import {
   cacheSystemTraffic,
   getSystemTrafficFromCache,
 } from "../../../utils/database";
 import EDSM, { normalizeSystemTraffic } from "../../../utils/edsm";
+import { clampText } from "../../../utils/embedUtils";
 import { getEliteShipAndCount, parseCachedJson } from "../../../utils/helpers";
 import { SystemTrafficInfo } from "../../../utils/models";
 import { AppSettings } from "../../../utils/settings";
-import embedMessage from "../../embeded_message";
 import CreateButtons from "../utils/createButtons";
 
-const FIXED_TRAFFIC_FIELDS = 1 + AppSettings.SYSTEM_TIMELINE.length; // System Name + Today/Week/All Time
-const MAX_SHIP_FIELDS_WITH_SUMMARY =
-  AppSettings.MAX_EMBED_FIELDS - FIXED_TRAFFIC_FIELDS - 1; // Reserve 1 slot for "Other Ships"
+function buildShipColumns(
+  shipNames: string[],
+  shipCounts: string[],
+): Array<{ name: string; value: string; inline: boolean }> {
+  if (shipNames.length === 0) return [];
+
+  const lines = shipNames.map((name, idx) => `**${shipCounts[idx]}** × ${name}`);
+  const colCount = lines.length <= 4 ? 1 : lines.length <= 10 ? 2 : 3;
+  const perCol = Math.ceil(lines.length / colCount);
+  const fields: Array<{ name: string; value: string; inline: boolean }> = [];
+
+  for (let c = 0; c < colCount; c++) {
+    const slice = lines.slice(c * perCol, (c + 1) * perCol);
+    if (slice.length === 0) continue;
+
+    let value = slice.join("\n");
+    if (value.length > AppSettings.MAX_EMBED_FIELD_VALUE_LENGTH) {
+      const kept: string[] = [];
+      let len = 0;
+      for (const line of slice) {
+        if (len + line.length + 1 > AppSettings.MAX_EMBED_FIELD_VALUE_LENGTH - 24) {
+          kept.push(`*+${slice.length - kept.length} more*`);
+          break;
+        }
+        kept.push(line);
+        len += line.length + 1;
+      }
+      value = kept.join("\n");
+    }
+
+    fields.push({
+      name: c === 0 ? `Ships (24h · ${shipNames.length} types)` : "\u200b",
+      value,
+      inline: true,
+    });
+  }
+
+  return fields;
+}
 
 /**
  * Number of ships passed through the system, breakdown by ship type.
- * Timeline: Day, Week, Total.
+ * Timeline: Day, Week, Total. Renders horizontally in compact 3-column rows.
  */
 async function systemTraffic(
   interaction: CommandInteraction,
@@ -68,45 +105,48 @@ async function systemTraffic(
   }
 
   const shipsAndCount = getEliteShipAndCount(systemTrafficInfo);
-  const maxDirectShips =
-    shipsAndCount.shipNames.length >
-    AppSettings.MAX_EMBED_FIELDS - FIXED_TRAFFIC_FIELDS
-      ? MAX_SHIP_FIELDS_WITH_SUMMARY
-      : shipsAndCount.shipNames.length;
-
-  const listFieldHeading: string[] = [
-    "System Name",
-    ...AppSettings.SYSTEM_TIMELINE,
-    ...shipsAndCount.shipNames.slice(0, maxDirectShips),
-  ];
-
-  const listFieldValue: string[] = [
-    systemTrafficInfo.name,
-    String(systemTrafficInfo.traffic.day ?? 0),
-    String(systemTrafficInfo.traffic.week ?? 0),
-    String(systemTrafficInfo.traffic.total ?? 0),
-    ...shipsAndCount.shipCount.slice(0, maxDirectShips),
-  ];
-
-  if (shipsAndCount.shipNames.length > maxDirectShips) {
-    const omittedCount = shipsAndCount.shipNames.length - maxDirectShips;
-    const omittedTotal = shipsAndCount.shipCount
-      .slice(maxDirectShips)
-      .reduce((sum, countStr) => sum + Number(countStr || 0), 0);
-    listFieldHeading.push(`Other Ships (${omittedCount} types)`);
-    listFieldValue.push(omittedTotal.toString());
-  }
-
-  const embeddedMessage = embedMessage(
-    "System Traffic Info",
-    listFieldHeading,
-    listFieldValue,
-    nickName,
+  const shipColumns = buildShipColumns(
+    shipsAndCount.shipNames,
+    shipsAndCount.shipCount,
   );
+
+  const embed = new EmbedBuilder()
+    .setColor(AppSettings.DEFAULT_EMBED_COLOR)
+    .setAuthor({ name: `Requested by ${nickName}` })
+    .setTitle(
+      clampText(
+        `${systemTrafficInfo.name} — System Traffic`,
+        AppSettings.MAX_EMBED_TITLE_LENGTH,
+      ),
+    )
+    .addFields(
+      {
+        name: "Today",
+        value: Number(systemTrafficInfo.traffic.day ?? 0).toLocaleString("en-US"),
+        inline: true,
+      },
+      {
+        name: "This Week",
+        value: Number(systemTrafficInfo.traffic.week ?? 0).toLocaleString("en-US"),
+        inline: true,
+      },
+      {
+        name: "All Time",
+        value: Number(systemTrafficInfo.traffic.total ?? 0).toLocaleString("en-US"),
+        inline: true,
+      },
+      ...shipColumns,
+    )
+    .setFooter({ text: "Source: EDSM" })
+    .setTimestamp(Date.now());
+
+  if (systemTrafficInfo.url) {
+    embed.setURL(systemTrafficInfo.url);
+  }
 
   await interaction
     .editReply({
-      embeds: [embeddedMessage],
+      embeds: [embed],
       components: [dismissButton],
     })
     .catch((error) => {

@@ -14,7 +14,6 @@ import fullHelpReply from "./commandInteractions/fullHelpReply";
 import helpReply from "./commandInteractions/helpReply";
 import pingReply from "./commandInteractions/ping";
 import systemDeath from "./commandInteractions/systemDeath";
-import systemfactionHistory from "./commandInteractions/systemFactionHistory";
 import systemFactionInfo from "./commandInteractions/systemFactionInfo";
 import systemTraffic from "./commandInteractions/systemTraffic";
 import wingInteraction from "./commandInteractions/wingInteraction";
@@ -63,9 +62,6 @@ async function interactionCommandHandler(
       }
       break;
     }
-    case AppSettings.BOT_SYSTEM_FACTION_HISTORY_COMMAND_NAME:
-      await systemfactionHistory(interaction);
-      break;
     case AppSettings.BOT_SYSTEM_FACTION_INFO_COMMAND_NAME:
       await systemFactionInfo(interaction);
       break;

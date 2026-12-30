@@ -2,15 +2,16 @@ import {
   ButtonStyle,
   ChatInputCommandInteraction,
   CommandInteraction,
+  EmbedBuilder,
 } from "discord.js";
 import EDSM from "../../../utils/edsm";
+import { clampText } from "../../../utils/embedUtils";
 import { AppSettings } from "../../../utils/settings";
-import embedMessage from "../../embeded_message";
 import CreateButtons from "../utils/createButtons";
 
 /**
  * Number of deaths in a particular system, including PVP interactions.
- * Data is fetched from EDSM. Timeline: Day, Week, Total.
+ * Data is fetched from EDSM (cached 2h). Renders horizontally in 3 columns.
  */
 async function systemDeath(
   interaction: CommandInteraction,
@@ -46,24 +47,42 @@ async function systemDeath(
     return;
   }
 
-  const listFieldHeading = ["System Name", ...AppSettings.SYSTEM_TIMELINE];
-  const listFieldValues = [
-    deathInfo.name,
-    String(deathInfo.deaths.day ?? 0),
-    String(deathInfo.deaths.week ?? 0),
-    String(deathInfo.deaths.total ?? 0),
-  ];
+  const embed = new EmbedBuilder()
+    .setColor(AppSettings.DEFAULT_EMBED_COLOR)
+    .setAuthor({ name: `Requested by ${nickName}` })
+    .setTitle(
+      clampText(
+        `${deathInfo.name} — System Deaths`,
+        AppSettings.MAX_EMBED_TITLE_LENGTH,
+      ),
+    )
+    .addFields(
+      {
+        name: "Today",
+        value: Number(deathInfo.deaths.day ?? 0).toLocaleString("en-US"),
+        inline: true,
+      },
+      {
+        name: "This Week",
+        value: Number(deathInfo.deaths.week ?? 0).toLocaleString("en-US"),
+        inline: true,
+      },
+      {
+        name: "All Time",
+        value: Number(deathInfo.deaths.total ?? 0).toLocaleString("en-US"),
+        inline: true,
+      },
+    )
+    .setFooter({ text: "Source: EDSM" })
+    .setTimestamp(Date.now());
 
-  const embeddedMessage = embedMessage(
-    "System Death Info",
-    listFieldHeading,
-    listFieldValues,
-    nickName,
-  );
+  if (deathInfo.url) {
+    embed.setURL(deathInfo.url);
+  }
 
   await interaction
     .editReply({
-      embeds: [embeddedMessage],
+      embeds: [embed],
       components: [dismissButton],
     })
     .catch((err) => {

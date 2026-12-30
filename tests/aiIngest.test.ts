@@ -75,7 +75,7 @@ describe("AI ingestion helpers", () => {
     expect(chunks[0].section).toBe("Reputation vs Influence");
     expect(chunks[0].pageStart).toBe(1);
     expect(chunks[0].searchText).toContain(
-      "[Document: BGS Guide | Section: Reputation vs Influence | Page: 1 | Topics: bgs, factions]",
+      "[Document: BGS Guide | Section: Reputation vs Influence | Page: 1]",
     );
     expect(chunks[chunks.length - 1].section).toBe("War and Elections");
     expect(chunks[chunks.length - 1].pageStart).toBe(2);

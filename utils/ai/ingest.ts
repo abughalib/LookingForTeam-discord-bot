@@ -341,9 +341,8 @@ export function buildContextualHeader(meta: {
         : `${meta.pageStart}`;
     parts.push(`Page: ${pageLabel}`);
   }
-  if (meta.tags && meta.tags.length > 0) {
-    parts.push(`Topics: ${meta.tags.join(", ")}`);
-  }
+  // Keep contextual header crisp — document-wide `tags` live in their own column
+  // so repeating tags like "economy, states, conflicts" don't pollute BM25 on every chunk.
   return `[${parts.join(" | ")}]`;
 }
 
