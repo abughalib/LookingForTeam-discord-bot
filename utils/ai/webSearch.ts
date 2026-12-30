@@ -1,5 +1,6 @@
 /**
  * LangSearch web search fallback.
+ * Note: LangSearch sunset its standalone Rerank API; we use it solely for web search.
  * Requires LANGSEARCH_API_KEY to be set in environment variables.
  */
 
@@ -22,14 +23,21 @@ interface LangSearchResponse {
   };
 }
 
+export interface WebSearchItem {
+  title: string;
+  url: string;
+  text: string;
+}
+
 export interface WebSearchResponse {
   status: "ok" | "missing_key" | "empty" | "error";
   snippets: string[];
+  results: WebSearchItem[];
   errorMessage?: string;
 }
 
 /**
- * Searches the web using the LangSearch API and returns structured status.
+ * Searches the web using the LangSearch API and returns structured status & links.
  */
 export async function webSearch(
   query: string,
@@ -41,7 +49,7 @@ export async function webSearch(
     console.warn(
       "[WebSearch] LANGSEARCH_API_KEY is not set. Skipping web search fallback.",
     );
-    return { status: "missing_key", snippets: [] };
+    return { status: "missing_key", snippets: [], results: [] };
   }
 
   const trimmedQuery = query.trim();
@@ -74,31 +82,35 @@ export async function webSearch(
       return {
         status: "error",
         snippets: [],
+        results: [],
         errorMessage: `Web search API returned ${response.status} ${response.statusText}`,
       };
     }
 
     const data = (await response.json()) as LangSearchResponse;
-    const results = data?.data?.webPages?.value ?? [];
+    const rawResults = data?.data?.webPages?.value ?? [];
 
-    if (results.length === 0) {
+    if (rawResults.length === 0) {
       console.log("[WebSearch] No results found.");
-      return { status: "empty", snippets: [] };
+      return { status: "empty", snippets: [], results: [] };
     }
 
-    const MAX_SNIPPET_CHARS = 2000;
-    const snippets = results.map((r) => {
-      const text = (r.summary ?? r.snippet ?? "").slice(0, MAX_SNIPPET_CHARS);
-      return `[Source: ${r.title}]\n${text}`;
-    });
+    const MAX_SNIPPET_CHARS = 1200;
+    const results: WebSearchItem[] = rawResults.map((r) => ({
+      title: r.title?.trim() || r.url || "Web source",
+      url: r.url ?? "",
+      text: (r.summary ?? r.snippet ?? "").slice(0, MAX_SNIPPET_CHARS).trim(),
+    }));
+    const snippets = results.map((r) => `[Source: ${r.title}]\n${r.text}`);
 
-    console.log(`[WebSearch] Found ${snippets.length} web results.`);
-    return { status: "ok", snippets };
+    console.log(`[WebSearch] Found ${results.length} web results.`);
+    return { status: "ok", snippets, results };
   } catch (error: any) {
     console.error("[WebSearch] Failed to perform web search:", error);
     return {
       status: "error",
       snippets: [],
+      results: [],
       errorMessage: error?.message ?? "Unknown web search error",
     };
   }

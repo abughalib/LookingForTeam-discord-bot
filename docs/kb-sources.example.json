@@ -1,0 +1,35 @@
+{
+  "sources": [
+    {
+      "docId": "bgs-guide-v4",
+      "title": "BGS Complete Guide",
+      "source": "./guides/bgs-guide.md",
+      "tags": ["bgs", "factions", "states", "economy"],
+      "patchEra": "timeless",
+      "version": 4,
+      "publishedAt": "2026-06-01",
+      "priority": 9,
+      "supersedes": ["bgs-guide-v3"]
+    },
+    {
+      "docId": "powerplay-2-guide",
+      "title": "Powerplay 2.0 Guide",
+      "source": "./guides/powerplay-2.md",
+      "tags": ["powerplay", "merits"],
+      "patchEra": "pp2",
+      "version": 2,
+      "publishedAt": "2026-02-01",
+      "priority": 8
+    },
+    {
+      "docId": "colonization-notes",
+      "title": "System Colonization Notes",
+      "source": "./guides/colonization.md",
+      "tags": ["colonization", "trailblazers"],
+      "patchEra": "trailblazers",
+      "version": 2,
+      "publishedAt": "2026-04-01",
+      "priority": 8
+    }
+  ]
+}

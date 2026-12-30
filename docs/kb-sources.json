@@ -1,0 +1,115 @@
+{
+  "sources": [
+    {
+      "docId": "bgs-complete-guide-v4",
+      "title": "The Complete BGS Guide v4",
+      "source": "./guides/bgs-guide-v4.md",
+      "tags": ["bgs", "factions", "states", "economy", "conflicts", "tick"],
+      "patchEra": "timeless",
+      "version": 4,
+      "publishedAt": "2026-12-30",
+      "priority": 10,
+      "supersedes": ["bgs-guide", "bgs-guide-2024"]
+    },
+    {
+      "docId": "bgs-conflicts-index",
+      "title": "BGS Conflicts Research Overview",
+      "source": "./guides/bgs-conflicts/index.md",
+      "tags": ["bgs", "conflicts", "war", "election"],
+      "patchEra": "timeless",
+      "version": 2,
+      "publishedAt": "2025-03-01",
+      "priority": 8
+    },
+    {
+      "docId": "bgs-conflicts-ground-vs-space",
+      "title": "BGS Ground vs Space Conflicts",
+      "source": "./guides/bgs-conflicts/bgs-ground-vs-space.md",
+      "tags": ["bgs", "conflicts", "odyssey", "conflict-zone"],
+      "patchEra": "odyssey",
+      "version": 2,
+      "publishedAt": "2025-03-01",
+      "priority": 8
+    },
+    {
+      "docId": "bgs-conflicts-space-vs-ground",
+      "title": "BGS Space vs Ground Comparison",
+      "source": "./guides/bgs-conflicts/space-vs-ground.md",
+      "tags": ["bgs", "conflicts", "odyssey", "conflict-zone"],
+      "patchEra": "odyssey",
+      "version": 2,
+      "publishedAt": "2025-03-01",
+      "priority": 7
+    },
+    {
+      "docId": "bgs-conflicts-winning-assets",
+      "title": "Winning Assets in BGS Conflicts",
+      "source": "./guides/bgs-conflicts/winning-assets.md",
+      "tags": ["bgs", "conflicts", "assets", "stations"],
+      "patchEra": "timeless",
+      "version": 2,
+      "publishedAt": "2025-03-01",
+      "priority": 8
+    },
+    {
+      "docId": "bgs-conflicts-winning-elections",
+      "title": "Winning Elections in BGS",
+      "source": "./guides/bgs-conflicts/winning-elections.md",
+      "tags": ["bgs", "conflicts", "elections"],
+      "patchEra": "timeless",
+      "version": 2,
+      "publishedAt": "2025-03-01",
+      "priority": 8
+    },
+    {
+      "docId": "bgs-exobiology-effect",
+      "title": "Exobiology BGS Effect",
+      "source": "./guides/bgs-exploration/exobiology-bgs-effect.md",
+      "tags": ["bgs", "exobiology", "exploration", "odyssey"],
+      "patchEra": "odyssey",
+      "version": 2,
+      "publishedAt": "2025-03-01",
+      "priority": 8
+    },
+    {
+      "docId": "bgs-protocol",
+      "title": "BGS Science Protocol",
+      "source": "./guides/bgs-community/bgs-protocol.md",
+      "tags": ["bgs", "protocol", "tick", "testing"],
+      "patchEra": "timeless",
+      "version": 2,
+      "publishedAt": "2025-03-01",
+      "priority": 7
+    },
+    {
+      "docId": "pilots-federation-search-and-rescue",
+      "title": "Search and Rescue BGS Effects",
+      "source": "./guides/bgs-community/search-and-rescue.md",
+      "tags": ["bgs", "search-and-rescue", "rescue"],
+      "patchEra": "timeless",
+      "version": 2,
+      "publishedAt": "2025-03-01",
+      "priority": 7
+    },
+    {
+      "docId": "novaforce-bgs-guide",
+      "title": "Nova Force BGS Guide",
+      "source": "./guides/bgs-community/novaforce-bgs-guide.md",
+      "tags": ["bgs", "factions", "powerplay"],
+      "patchEra": "legacy",
+      "version": 1,
+      "publishedAt": "2023-01-01",
+      "priority": 4
+    },
+    {
+      "docId": "newp-community-guide",
+      "title": "NEWP Beginner & BGS Reference",
+      "source": "./guides/bgs-community/newp-guide.md",
+      "tags": ["beginner", "bgs", "guide"],
+      "patchEra": "legacy",
+      "version": 1,
+      "publishedAt": "2022-06-18",
+      "priority": 4
+    }
+  ]
+}

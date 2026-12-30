@@ -1,5 +1,6 @@
 import { ButtonInteraction, MessageFlags } from "discord.js";
 import { AppSettings } from "../../utils/settings";
+import { handleAskAiButton } from "./buttonInteractions/askAiButtons";
 import dismissButton from "./buttonInteractions/dismissButton";
 import deleteAcceptMessage from "./buttonInteractions/dismiss_accept_msg";
 import nextColonizationList from "./buttonInteractions/nextColonizationList";
@@ -55,6 +56,15 @@ async function interactionButtonHandler(
     customId.startsWith(`${AppSettings.BUTTON_PREV_COLONIZATION_LIST_ID}_`)
   ) {
     await nextColonizationList(interaction);
+    return;
+  }
+
+  // `/ask` AI share & web search buttons
+  if (
+    customId.startsWith(`${AppSettings.BUTTON_AI_SHARE_PREFIX}:`) ||
+    customId.startsWith(`${AppSettings.BUTTON_AI_SEARCH_WEB_PREFIX}:`)
+  ) {
+    await handleAskAiButton(interaction);
     return;
   }
 

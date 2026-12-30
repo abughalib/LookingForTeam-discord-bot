@@ -15,6 +15,9 @@ export class AppSettings {
   static readonly ENRICHMENT_HTTP_TIMEOUT_MS = 2500; // 2.5 Seconds
   static readonly BGS_TICK_CACHE_TTL_MS = 10 * 60 * 1000; // 10 Minutes
   static readonly AI_REQUEST_TIMEOUT_MS = 60 * 1000; // 60 Seconds
+  static readonly AI_USER_COOLDOWN_MS = 15 * 1000; // 15 Seconds
+  static readonly AI_ANSWER_CACHE_TTL_MS = 15 * 60 * 1000; // 15 Minutes
+  static readonly AI_MAX_QUEUE_DEPTH = 4;
   static readonly PAGINATION_TOKEN_TTL_MS = 15 * 60 * 1000; // 15 Minutes
 
   // Discord embed limits
@@ -316,6 +319,8 @@ export class AppSettings {
   static readonly BUTTON_NEXT_COLONIZATION_LIST_ID = "next_colonization_list";
   static readonly BUTTON_PREV_COLONIZATION_LIST_ID = "prev_colonization_list";
   static readonly BUTTON_COLONIZATION_SELECT_PREFIX = "colonization_list_select";
+  static readonly BUTTON_AI_SHARE_PREFIX = "ai_share";
+  static readonly BUTTON_AI_SEARCH_WEB_PREFIX = "ai_search_web";
 
   // Button Labels corresponding to CustomIDs.
   static readonly BUTTON_DELETE_LABEL = "Delete";
@@ -324,6 +329,8 @@ export class AppSettings {
   static readonly BUTTON_DELETE_ACCEPT_MESSAGE_LABEL = "Dismiss Message";
   static readonly BUTTON_NEXT_COLONIZATION_LIST_LABEL = "Next";
   static readonly BUTTON_PREV_COLONIZATION_LIST_LABEL = "Previous";
+  static readonly BUTTON_AI_SHARE_LABEL = "Share in Channel";
+  static readonly BUTTON_AI_SEARCH_WEB_LABEL = "Search Web";
 
   // API Urls
   static readonly BOT_SYSTEM_FACTION_FETCH_URL =

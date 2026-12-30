@@ -1,19 +1,24 @@
 /**
  * AI pipeline entry points.
  *
- * Local LanceDB context is always pre-searched programmatically before calling
- * the LLM; the model can then invoke `search_web` when additional/live data is needed.
+ * Uses deterministic routing + LanceDB Hybrid Search (Vector + BM25 FTS + RRF)
+ * + optional local CPU reranking + score-gated LangSearch web fallback.
  */
 
-import { generateEmbedding } from "./embedding";
-import { generateAnswer } from "./llm";
-import { DocumentChunk, insertDocuments } from "./vectorStore";
+import { embedDocuments } from "./embedding";
+import {
+  AskAiOptions,
+  AskAiResponse,
+  generateAnswer,
+  generateAnswerDetailed,
+} from "./llm";
+import { insertDocuments, KnowledgeChunk } from "./vectorStore";
 
-export { generateAnswer };
+export { generateAnswer, generateAnswerDetailed };
+export type { AskAiOptions, AskAiResponse };
 
 /**
- * Adds a document chunk to the local LanceDB knowledge base.
- * Used by the ingestion pipeline (scripts/ingestPdf.ts).
+ * Adds a single document chunk to the local LanceDB knowledge base.
  */
 export async function addDocumentToKnowledgeBase(
   id: string,
@@ -22,9 +27,41 @@ export async function addDocumentToKnowledgeBase(
 ): Promise<boolean> {
   try {
     console.log(`[KB] Indexing document: ${id}`);
-    const vector = await generateEmbedding(text);
+    const docId = String(metadata.docId ?? id.replace(/-chunk-\d+$/, ""));
+    const title = String(metadata.title ?? docId);
+    const source = String(metadata.source ?? "manual");
+    const section = String(metadata.section ?? "");
+    const header = `[Document: ${title}${section ? ` | Section: ${section}` : ""}]`;
+    const searchText = `${header}\n${text}`;
+    const [vector] = await embedDocuments([searchText]);
 
-    const chunk: DocumentChunk = { id, text, vector, metadata };
+    const chunk: KnowledgeChunk = {
+      id,
+      docId,
+      title,
+      source,
+      section,
+      tags: Array.isArray(metadata.tags)
+        ? metadata.tags.join(",")
+        : String(metadata.tags ?? ""),
+      patchEra: String(metadata.patchEra ?? "timeless"),
+      version: Number(metadata.version ?? 1) || 1,
+      publishedAt: String(metadata.publishedAt ?? ""),
+      priority: Number(metadata.priority ?? 5) || 5,
+      supersedes: Array.isArray(metadata.supersedes)
+        ? metadata.supersedes.join(",")
+        : String(metadata.supersedes ?? ""),
+      imagePaths: Array.isArray(metadata.imagePaths)
+        ? metadata.imagePaths.join(",")
+        : String(metadata.imagePaths ?? ""),
+      pageStart: Number(metadata.pageStart ?? 0),
+      pageEnd: Number(metadata.pageEnd ?? 0),
+      chunkIndex: Number(metadata.chunkIndex ?? 0),
+      contentHash: String(metadata.contentHash ?? ""),
+      text,
+      searchText,
+      vector,
+    };
     await insertDocuments([chunk]);
     return true;
   } catch (error) {
@@ -34,9 +71,18 @@ export async function addDocumentToKnowledgeBase(
 }
 
 /**
- * Main entry point for Discord's `/ask` command.
- * Delegates to the agentic LLM pipeline in `llm.ts`.
+ * Backwards-compatible string entry point for Discord `/ask`.
  */
 export async function askEliteDangerousAI(question: string): Promise<string> {
   return generateAnswer(question);
+}
+
+/**
+ * Rich entry point returning answer text, origin badge, citations, and latency.
+ */
+export async function askEliteDangerousAIDetailed(
+  question: string,
+  options: AskAiOptions = {},
+): Promise<AskAiResponse> {
+  return generateAnswerDetailed(question, options);
 }
