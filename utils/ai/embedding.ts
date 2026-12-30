@@ -7,19 +7,21 @@
 
 import { AppSettings } from "../settings";
 
-const OLLAMA_BASE_URL = process.env.OLLAMA_HOST ?? "http://localhost:11434";
-const EMBED_BASE_URL = (
-  process.env.EMBED_BASE_URL ?? OLLAMA_BASE_URL
-).replace(/\/+$/, "");
-const EMBED_API = (
-  process.env.EMBED_API ??
-  (EMBED_BASE_URL.endsWith("/v1") ? "openai" : "ollama")
-).toLowerCase();
-const EMBED_API_KEY = process.env.EMBED_API_KEY ?? "";
-const OLLAMA_EMBED_MODEL =
-  process.env.OLLAMA_EMBED_MODEL ?? "qllama/bge-small-en-v1.5";
-const MAX_EMBED_CHARS = Number(process.env.OLLAMA_EMBED_MAX_CHARS ?? 1850);
-const OLLAMA_KEEP_ALIVE = process.env.OLLAMA_KEEP_ALIVE ?? "10m";
+function getEmbedConfig() {
+  const ollamaBase = process.env.OLLAMA_HOST ?? "http://localhost:11434";
+  const baseUrl = (process.env.EMBED_BASE_URL ?? ollamaBase).replace(/\/+$/, "");
+  const api = (
+    process.env.EMBED_API ?? (baseUrl.endsWith("/v1") ? "openai" : "ollama")
+  ).toLowerCase();
+  const apiKey = process.env.EMBED_API_KEY ?? "";
+  const model =
+    process.env.EMBED_MODEL ??
+    process.env.OLLAMA_EMBED_MODEL ??
+    "qllama/bge-small-en-v1.5";
+  const maxChars = Number(process.env.OLLAMA_EMBED_MAX_CHARS ?? 1850);
+  const keepAlive = process.env.OLLAMA_KEEP_ALIVE ?? "10m";
+  return { baseUrl, api, apiKey, model, maxChars, keepAlive };
+}
 
 const BGE_QUERY_PREFIX =
   "Represent this sentence for searching relevant passages: ";
@@ -35,18 +37,19 @@ interface OpenAiEmbedResponse {
 }
 
 export function getEmbeddingModelName(): string {
-  return OLLAMA_EMBED_MODEL;
+  return getEmbedConfig().model;
 }
 
 /**
  * Formats text with model-specific retrieval instructions.
- * Only queries receive instruction prefixes for BGE models.
+ * Only queries receive instruction prefixes for BGE / Qwen3 models.
  */
 export function formatTextForEmbedding(
   text: string,
   kind: "query" | "document",
-  modelName: string = OLLAMA_EMBED_MODEL,
+  modelName: string = getEmbedConfig().model,
 ): string {
+  const { maxChars } = getEmbedConfig();
   const lower = modelName.toLowerCase();
   let formatted = text.trim();
 
@@ -70,8 +73,8 @@ export function formatTextForEmbedding(
     }
   }
 
-  if (formatted.length > MAX_EMBED_CHARS) {
-    formatted = formatted.slice(0, MAX_EMBED_CHARS);
+  if (formatted.length > maxChars) {
+    formatted = formatted.slice(0, maxChars);
   }
   return formatted;
 }
@@ -98,30 +101,33 @@ export async function embedDocuments(texts: string[]): Promise<number[][]> {
  * Backwards-compatible single-text embedding helper (treats input as a document).
  */
 export async function generateEmbedding(text: string): Promise<number[]> {
+  const { maxChars } = getEmbedConfig();
   const results = await batchGenerateEmbeddings([
-    text.length > MAX_EMBED_CHARS ? text.slice(0, MAX_EMBED_CHARS) : text,
+    text.length > maxChars ? text.slice(0, maxChars) : text,
   ]);
   return results[0];
 }
 
 /**
- * Generates embedding vectors for multiple pre-formatted texts in one Ollama API call.
+ * Generates embedding vectors for multiple pre-formatted texts in one API call.
+ * Reads env config at call time so dotenv / test overrides always apply.
  */
 export async function batchGenerateEmbeddings(
   texts: string[],
 ): Promise<number[][]> {
   if (texts.length === 0) return [];
+  const { baseUrl, api, apiKey, model, keepAlive } = getEmbedConfig();
 
   try {
-    if (EMBED_API === "openai") {
-      const endpoint = EMBED_BASE_URL.endsWith("/v1")
-        ? `${EMBED_BASE_URL}/embeddings`
-        : `${EMBED_BASE_URL}/v1/embeddings`;
+    if (api === "openai") {
+      const endpoint = baseUrl.endsWith("/v1")
+        ? `${baseUrl}/embeddings`
+        : `${baseUrl}/v1/embeddings`;
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
       };
-      if (EMBED_API_KEY) {
-        headers.Authorization = `Bearer ${EMBED_API_KEY}`;
+      if (apiKey) {
+        headers.Authorization = `Bearer ${apiKey}`;
       }
 
       const response = await fetch(endpoint, {
@@ -129,7 +135,7 @@ export async function batchGenerateEmbeddings(
         headers,
         signal: AbortSignal.timeout(AppSettings.AI_REQUEST_TIMEOUT_MS),
         body: JSON.stringify({
-          model: OLLAMA_EMBED_MODEL,
+          model,
           input: texts,
         }),
       });
@@ -151,14 +157,14 @@ export async function batchGenerateEmbeddings(
         .map((item) => item.embedding);
     }
 
-    const response = await fetch(`${EMBED_BASE_URL}/api/embed`, {
+    const response = await fetch(`${baseUrl}/api/embed`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: AbortSignal.timeout(AppSettings.AI_REQUEST_TIMEOUT_MS),
       body: JSON.stringify({
-        model: OLLAMA_EMBED_MODEL,
+        model,
         input: texts,
-        keep_alive: OLLAMA_KEEP_ALIVE,
+        keep_alive: keepAlive,
       }),
     });
 
@@ -186,7 +192,7 @@ export async function batchGenerateEmbeddings(
     }
     if (error?.cause?.code === "ECONNREFUSED") {
       throw new Error(
-        `Embedding server at ${EMBED_BASE_URL} is unreachable. Start Ollama (\`ollama serve\`) or LM Studio.`,
+        `Embedding server at ${baseUrl} is unreachable. Start Ollama (\`ollama serve\`) or LM Studio.`,
       );
     }
     throw error;

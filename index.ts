@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { Client, Events, GatewayIntentBits } from "discord.js";
 import setCommands from "./handlers/commands";
 import handleInteractions from "./handlers/interactions";

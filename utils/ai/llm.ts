@@ -33,13 +33,21 @@ import {
   searchWebStructured,
 } from "./tools";
 
-const OLLAMA_BASE_URL = process.env.OLLAMA_HOST ?? "http://localhost:11434";
-const OLLAMA_MODEL = process.env.OLLAMA_MODEL ?? "qwen3:1.7b";
-const OLLAMA_NUM_CTX = Number(process.env.OLLAMA_NUM_CTX ?? 4096);
-const OLLAMA_NUM_PREDICT = Number(process.env.OLLAMA_NUM_PREDICT ?? 640);
-const OLLAMA_NUM_THREAD = Number(process.env.OLLAMA_NUM_THREAD ?? 4);
-const OLLAMA_KEEP_ALIVE = process.env.OLLAMA_KEEP_ALIVE ?? "10m";
-const OLLAMA_THINK = process.env.OLLAMA_THINK === "true";
+function getLocalLlmConfig() {
+  const ollamaBase = process.env.OLLAMA_HOST ?? "http://localhost:11434";
+  const baseUrl = (process.env.LLM_BASE_URL ?? ollamaBase).replace(/\/+$/, "");
+  const api = (
+    process.env.LLM_API ?? (baseUrl.endsWith("/v1") ? "openai" : "ollama")
+  ).toLowerCase();
+  const apiKey = process.env.LLM_API_KEY ?? "";
+  const model = process.env.LLM_MODEL ?? process.env.OLLAMA_MODEL ?? "qwen3:1.7b";
+  const numCtx = Number(process.env.OLLAMA_NUM_CTX ?? 4096);
+  const numPredict = Number(process.env.OLLAMA_NUM_PREDICT ?? 640);
+  const numThread = Number(process.env.OLLAMA_NUM_THREAD ?? 4);
+  const keepAlive = process.env.OLLAMA_KEEP_ALIVE ?? "10m";
+  const think = process.env.OLLAMA_THINK === "true";
+  return { baseUrl, api, apiKey, model, numCtx, numPredict, numThread, keepAlive, think };
+}
 
 export type AnswerOrigin = "kb" | "live" | "web" | "mixed" | "refusal" | "error";
 export type LlmProvider = "gemini" | "ollama" | "none";
@@ -141,25 +149,69 @@ async function planSubQueries(question: string): Promise<string[]> {
   return decomposeQueryDeterministic(question);
 }
 
-async function callOllamaSinglePass(messages: OllamaMessage[]): Promise<string> {
+async function callLocalLlmSinglePass(messages: OllamaMessage[]): Promise<string> {
+  const { baseUrl, api, apiKey, model, numCtx, numPredict, numThread, keepAlive, think } =
+    getLocalLlmConfig();
+
+  if (api === "openai") {
+    const endpoint = baseUrl.endsWith("/v1")
+      ? `${baseUrl}/chat/completions`
+      : `${baseUrl}/v1/chat/completions`;
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (apiKey) {
+      headers.Authorization = `Bearer ${apiKey}`;
+    }
+
+    // Generous max_tokens so reasoning models (Qwen3.5, GPT-OSS) finish thinking
+    // and still return final answer content.
+    const maxTokens = Math.max(
+      Number.isFinite(numPredict) ? numPredict : 640,
+      Number(process.env.LLM_MAX_TOKENS ?? 1500),
+    );
+
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers,
+      signal: AbortSignal.timeout(AppSettings.AI_REQUEST_TIMEOUT_MS),
+      body: JSON.stringify({
+        model,
+        messages,
+        temperature: 0.15,
+        max_tokens: maxTokens,
+      }),
+    });
+
+    if (!response.ok) {
+      const err = await response.text();
+      throw new Error(`OpenAI-compat LLM error ${response.status}: ${err}`);
+    }
+
+    const data = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    return stripThinkingBlocks(data.choices?.[0]?.message?.content ?? "");
+  }
+
   const payload: Record<string, unknown> = {
-    model: OLLAMA_MODEL,
+    model,
     messages,
     stream: false,
-    keep_alive: OLLAMA_KEEP_ALIVE,
+    keep_alive: keepAlive,
     options: {
       temperature: 0.15,
-      num_predict: Number.isFinite(OLLAMA_NUM_PREDICT) ? OLLAMA_NUM_PREDICT : 640,
-      num_ctx: Number.isFinite(OLLAMA_NUM_CTX) ? OLLAMA_NUM_CTX : 4096,
-      num_thread: Number.isFinite(OLLAMA_NUM_THREAD) ? OLLAMA_NUM_THREAD : 4,
+      num_predict: Number.isFinite(numPredict) ? numPredict : 640,
+      num_ctx: Number.isFinite(numCtx) ? numCtx : 4096,
+      num_thread: Number.isFinite(numThread) ? numThread : 4,
     },
   };
 
-  if (!OLLAMA_THINK) {
+  if (!think) {
     payload.think = false;
   }
 
-  const response = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
+  const response = await fetch(`${baseUrl}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     signal: AbortSignal.timeout(AppSettings.AI_REQUEST_TIMEOUT_MS),
@@ -265,19 +317,25 @@ async function synthesizeWithFallback(
   }
 
   return aiRequestQueue.run(async () => {
-    await reportStatus(onStatus, "Writing your answer locally…");
+    const { api, model } = getLocalLlmConfig();
+    await reportStatus(
+      onStatus,
+      api === "openai"
+        ? "Writing your answer with local LM Studio…"
+        : "Writing your answer locally…",
+    );
     try {
-      const raw = await callOllamaSinglePass([
+      const raw = await callLocalLlmSinglePass([
         { role: "system", content: SYSTEM_PROMPT },
         { role: "user", content: userPrompt },
       ]);
       return {
         answer: clampAnswer(raw),
         provider: "ollama",
-        modelName: OLLAMA_MODEL,
+        modelName: model,
       };
     } catch (error: any) {
-      console.error("[LLM] Ollama fallback error:", error?.message ?? error);
+      console.error("[LLM] Local LLM fallback error:", error?.message ?? error);
       return {
         answer: buildFallbackWithoutLlm(error, sources, contextText),
         provider: "none",
