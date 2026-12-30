@@ -9,6 +9,7 @@
  *   npx ts-node scripts/ingestPdf.ts --dir ./docs/guides --tags bgs
  */
 
+import "dotenv/config";
 import fs from "fs/promises";
 import path from "path";
 import { deriveDocId, ingestDocument } from "../utils/ai/ingest";

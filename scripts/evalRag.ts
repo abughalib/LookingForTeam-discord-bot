@@ -9,6 +9,7 @@
  *   npx ts-node scripts/evalRag.ts [path-to-golden.jsonl]
  */
 
+import "dotenv/config";
 import fs from "fs/promises";
 import path from "path";
 import { embedQuery } from "../utils/ai/embedding";
