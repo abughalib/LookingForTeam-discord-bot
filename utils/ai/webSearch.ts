@@ -96,11 +96,25 @@ export async function webSearch(
     }
 
     const MAX_SNIPPET_CHARS = 1200;
-    const results: WebSearchItem[] = rawResults.map((r) => ({
-      title: r.title?.trim() || r.url || "Web source",
-      url: r.url ?? "",
-      text: (r.summary ?? r.snippet ?? "").slice(0, MAX_SNIPPET_CHARS).trim(),
-    }));
+    const results: WebSearchItem[] = rawResults.map((r) => {
+      const url = r.url ?? "";
+      let title = r.title?.trim() || "";
+      // Make raw-URL titles (common from LangSearch) readable in Discord embeds
+      if (!title || /^https?:\/\//i.test(title)) {
+        try {
+          const parsed = new URL(title || url);
+          const cleanPath = parsed.pathname.replace(/\/$/, "");
+          title = `${parsed.hostname}${cleanPath}`.slice(0, 60);
+        } catch {
+          title = title || url || "Web source";
+        }
+      }
+      return {
+        title,
+        url,
+        text: (r.summary ?? r.snippet ?? "").slice(0, MAX_SNIPPET_CHARS).trim(),
+      };
+    });
     const snippets = results.map((r) => `[Source: ${r.title}]\n${r.text}`);
 
     console.log(`[WebSearch] Found ${results.length} web results.`);

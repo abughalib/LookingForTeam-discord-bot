@@ -458,14 +458,18 @@ export async function generateAnswerDetailed(
       sources = kb.sources;
       imagePaths = kb.imagePaths;
 
-      // Partial gap-fill: if one sub-query missed locally, top up from LangSearch
+      // Partial gap-fill: if one or more sub-queries missed locally (or lacked
+      // real topic coverage), top up from LangSearch with clickable web links!
       if (
         kb.uncoveredSubQueries.length > 0 &&
         Boolean(process.env.LANGSEARCH_API_KEY?.trim())
       ) {
-        const gapQuery = kb.uncoveredSubQueries[0];
-        await reportStatus(options.onStatus, "Filling a missing detail from the web…");
-        const webGap = await searchWebStructured(gapQuery, 2, sources.length + 1);
+        const gapQuery =
+          kb.uncoveredSubQueries.length === 1
+            ? kb.uncoveredSubQueries[0]
+            : kb.uncoveredSubQueries.slice(0, 2).join(" ");
+        await reportStatus(options.onStatus, "Filling missing details from the web…");
+        const webGap = await searchWebStructured(gapQuery, 3, sources.length + 1);
         if (webGap.status === "ok") {
           origin = "mixed";
           contextText = `${contextText}\n\n---\n\n${webGap.contextText}`;

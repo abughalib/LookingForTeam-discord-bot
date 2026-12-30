@@ -64,6 +64,48 @@ export interface WebRetrievalResult {
   errorMessage?: string;
 }
 
+const COVERAGE_STOPWORDS = new Set([
+  "elite", "dangerous", "about", "what", "when", "where", "which", "whose",
+  "with", "from", "that", "this", "these", "those", "have", "does", "will",
+  "into", "your", "their", "there", "they", "them", "some", "more", "most",
+  "best", "good", "guide", "overview", "mechanics", "effects", "effect",
+  "triggers", "trigger", "changes", "change", "start", "started", "getting",
+  "things", "thing", "tell", "like", "explain", "recommended", "beginner",
+  "beginners", "basics", "basic", "intro", "introduction", "how", "work",
+  "works", "working", "make", "need", "should", "would", "could", "using",
+  "affect", "affects",
+]);
+
+/**
+ * Checks whether the top retrieved chunks actually mention the key topic terms
+ * from a sub-query. Catches rank-based RRF false positives (e.g., BGS chunks
+ * ranking high for an Anti-Xeno ship build question when no AX docs exist).
+ */
+export function hasLexicalTopicCoverage(
+  subQuery: string,
+  topChunks: RetrievedChunk[],
+): boolean {
+  const terms = Array.from(
+    new Set(
+      subQuery
+        .toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, " ")
+        .split(/\s+/)
+        .filter((w) => w.length >= 4 && !COVERAGE_STOPWORDS.has(w)),
+    ),
+  );
+  // Very generic query with no distinctive content terms -> trust RRF score
+  if (terms.length === 0) return true;
+
+  const haystack = topChunks
+    .slice(0, 3)
+    .map((c) => `${c.title} ${c.section} ${c.text}`.toLowerCase())
+    .join(" ");
+
+  const hits = terms.filter((t) => haystack.includes(t)).length;
+  // Require at least 60% of distinctive terms (min 1) to be present
+  return hits >= Math.max(1, Math.ceil(terms.length * 0.6));
+}
 const MAX_KB_CONTEXT_CHUNKS = 6;
 const MAX_SINGLE_CHUNK_CHARS = 1600;
 const MAX_ATTACHED_IMAGES = 2;
@@ -171,15 +213,18 @@ export async function retrieveMultiStepKnowledgeBase(
         continue;
       }
 
-      // Check top candidate strength per sub-query to detect uncovered gaps
+      // Check both score strength AND actual lexical topic coverage so rank-only
+      // RRF hits from unrelated guides (e.g., BGS chunks for AX ship builds)
+      // trigger automatic LangSearch web gap-fill with clickable links.
       const topRrf = results[0]?.rrfScore ?? 0;
       const topDist = results[0]?.distance;
-      const weakRrf = typeof results[0]?.rrfScore === "number" && topRrf * 30 < minScore;
+      const weakRrf = typeof results[0]?.rrfScore === "number" && topRrf * 20 < minScore;
       const weakDist =
         typeof results[0]?.rrfScore !== "number" &&
         typeof topDist === "number" &&
         1 - topDist / 2 < minScore;
-      if (weakRrf || weakDist) {
+      const weakTopic = !hasLexicalTopicCoverage(subQ, results);
+      if (weakRrf || weakDist || weakTopic) {
         uncoveredSubQueries.push(subQ);
       }
 
