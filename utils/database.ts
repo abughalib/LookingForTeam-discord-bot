@@ -1,53 +1,225 @@
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import {
   ColonizationData,
   PrismaClient,
   SystemTrafficCache,
 } from "@prisma/client";
-import { Position, SystemDeath, SystemInfo } from "./models";
-import { AppSettings } from "./settings";
+import { calculateDistance, parseCachedJson } from "./helpers";
+import { Position, SystemInfo } from "./models";
 import { RavenColonialProgress } from "./ravenTypes";
+import { AppSettings } from "./settings";
 
-const prisma = new PrismaClient();
+const databaseUrl = process.env.DATABASE_URL ?? "file:./database.db";
+const adapter = new PrismaBetterSqlite3({ url: databaseUrl });
+export const prisma = new PrismaClient({ adapter });
 
-/**
- * Calculate dynamic time left for a colonization project
- * @param project ColonizationData object
- * @returns Remaining time in seconds (0 for infinite, negative for expired)
- */
-export function calculateDynamicTimeLeft(project: ColonizationData): number {
-  // If original timeLeft was 0 (infinite), keep it as 0
-  if (project.timeLeft === 0 || project.timeLeft === null) return 0;
+export interface ColonizationFilters {
+  projectName?: string;
+  systemName?: string;
+  architect?: string;
+  position?: Position;
+  isPrimaryPort?: boolean;
+  starPortType?: string;
+}
 
-  const now = new Date();
-  const createdAt = new Date(project.createdAt);
-  const timeElapsed = Math.floor((now.getTime() - createdAt.getTime()) / 1000);
+export interface ColonizationQueryResult {
+  items: ColonizationData[];
+  total: number;
+}
 
-  return project.timeLeft - timeElapsed;
+function isInfiniteProject(project: ColonizationData): boolean {
+  return (
+    project.timeLeft === 0 ||
+    project.timeLeft === null ||
+    project.timeLeft === undefined
+  );
 }
 
 /**
- * Apply dynamic timeLeft calculation to a single project
- * @param project ColonizationData object
- * @returns Project with updated timeLeft
+ * Calculate dynamic time left for a colonization project.
+ * Returns 0 for infinite/no-deadline projects, positive seconds while active,
+ * and negative seconds when expired (a finite project hitting 0 returns -1 so
+ * callers never confuse expiry with the 0 = no-deadline sentinel).
+ */
+export function calculateDynamicTimeLeft(
+  project: ColonizationData,
+  nowMs: number = Date.now(),
+): number {
+  if (isInfiniteProject(project)) return 0;
+
+  const createdAtMs = new Date(project.createdAt).getTime();
+  const timeElapsed = Math.floor((nowMs - createdAtMs) / 1000);
+  const remaining = project.timeLeft! - timeElapsed;
+
+  return remaining === 0 ? -1 : remaining;
+}
+
+/**
+ * Apply dynamic timeLeft calculation to a single project.
  */
 export function applyDynamicTimeLeft(
   project: ColonizationData,
+  nowMs: number = Date.now(),
 ): ColonizationData {
   return {
     ...project,
-    timeLeft: calculateDynamicTimeLeft(project),
+    timeLeft: calculateDynamicTimeLeft(project, nowMs),
   };
 }
 
 /**
- * Apply dynamic timeLeft calculation to multiple projects
- * @param projects Array of ColonizationData objects
- * @returns Projects with updated timeLeft
+ * Apply dynamic timeLeft calculation to multiple projects.
  */
 export function applyDynamicTimeLeftToArray(
   projects: ColonizationData[],
+  nowMs: number = Date.now(),
 ): ColonizationData[] {
-  return projects.map(applyDynamicTimeLeft);
+  return projects.map((project) => applyDynamicTimeLeft(project, nowMs));
+}
+
+function buildColonizationWhereClause(
+  filters: ColonizationFilters,
+): Record<string, any> {
+  const whereClause: Record<string, any> = {
+    isCompleted: false,
+  };
+
+  if (filters.architect && filters.architect.trim() !== "") {
+    whereClause.architect = { contains: filters.architect.trim() };
+  }
+
+  if (filters.projectName && filters.projectName.trim() !== "") {
+    whereClause.projectName = { contains: filters.projectName.trim() };
+  }
+
+  if (filters.systemName && filters.systemName.trim() !== "") {
+    whereClause.systemName = { contains: filters.systemName.trim() };
+  }
+
+  if (filters.isPrimaryPort !== undefined) {
+    whereClause.isPrimaryPort = filters.isPrimaryPort;
+  }
+
+  if (filters.starPortType && filters.starPortType.trim() !== "") {
+    whereClause.starPortType = filters.starPortType.trim();
+  }
+
+  return whereClause;
+}
+
+function filterActiveProjects(
+  projects: ColonizationData[],
+  nowMs: number = Date.now(),
+): ColonizationData[] {
+  const active: ColonizationData[] = [];
+
+  for (const project of projects) {
+    const infinite = isInfiniteProject(project);
+    const dynamicTimeLeft = calculateDynamicTimeLeft(project, nowMs);
+    if (infinite || dynamicTimeLeft > 0) {
+      active.push({ ...project, timeLeft: dynamicTimeLeft });
+    }
+  }
+
+  return active;
+}
+
+type ProjectWithDistance = ColonizationData & { distance?: number };
+
+function createSortComparator(withDistance: boolean) {
+  return (a: ProjectWithDistance, b: ProjectWithDistance): number => {
+    // 1. Distance (if reference position provided) - closer first
+    if (
+      withDistance &&
+      a.distance !== undefined &&
+      b.distance !== undefined &&
+      a.distance !== b.distance
+    ) {
+      return a.distance - b.distance;
+    }
+
+    // 2. Time Left - less time first; 0 (no deadline) moves to end
+    const aTimeLeft = a.timeLeft ?? 0;
+    const bTimeLeft = b.timeLeft ?? 0;
+    const aSortValue = aTimeLeft === 0 ? Number.MAX_SAFE_INTEGER : aTimeLeft;
+    const bSortValue = bTimeLeft === 0 ? Number.MAX_SAFE_INTEGER : bTimeLeft;
+    if (aSortValue !== bSortValue) {
+      return aSortValue - bSortValue;
+    }
+
+    // 3. Primary Port - primary ports first
+    if (a.isPrimaryPort !== b.isPrimaryPort) {
+      return b.isPrimaryPort ? 1 : -1;
+    }
+
+    // 4. Progress - less progress first (more work needed)
+    const aProgress = a.progress ?? 0;
+    const bProgress = b.progress ?? 0;
+    if (aProgress !== bProgress) {
+      return aProgress - bProgress;
+    }
+
+    return 0;
+  };
+}
+
+function hasValidPosition(item: ColonizationData): boolean {
+  return (
+    item.positionX !== null &&
+    item.positionX !== undefined &&
+    item.positionY !== null &&
+    item.positionY !== undefined &&
+    item.positionZ !== null &&
+    item.positionZ !== undefined
+  );
+}
+
+/**
+ * Fetches, filters, sorts, and paginates active colonization projects in a single DB query,
+ * returning both the current page slice and the matching total count.
+ */
+export async function queryColonizationProjects(
+  page: number = 1,
+  pageSize: number = 5,
+  filters: ColonizationFilters = {},
+): Promise<ColonizationQueryResult> {
+  try {
+    const safePage = Math.max(1, page);
+    const safePageSize = Math.max(1, pageSize);
+    const skip = (safePage - 1) * safePageSize;
+
+    const allData = await prisma.colonizationData.findMany({
+      where: buildColonizationWhereClause(filters),
+    });
+
+    const activeProjects = filterActiveProjects(allData);
+
+    let sortedData: ProjectWithDistance[];
+    if (filters.position) {
+      const refPos = filters.position;
+      sortedData = activeProjects
+        .filter(hasValidPosition)
+        .map((item) => ({
+          ...item,
+          distance: calculateDistance(refPos, {
+            x: item.positionX!,
+            y: item.positionY!,
+            z: item.positionZ!,
+          }),
+        }))
+        .sort(createSortComparator(true));
+    } else {
+      sortedData = activeProjects.sort(createSortComparator(false));
+    }
+
+    return {
+      items: sortedData.slice(skip, skip + safePageSize),
+      total: sortedData.length,
+    };
+  } catch (error) {
+    console.error("Error fetching colonization data:", error);
+    throw error;
+  }
 }
 
 export async function addColonizationData(
@@ -106,126 +278,17 @@ export async function getAllColonizationData(
   position?: Position,
   isPrimaryPort?: boolean,
   starPortType?: string,
+  systemName?: string,
 ): Promise<ColonizationData[]> {
-  try {
-    const skip = (page - 1) * pageSize;
-
-    const whereClause: any = {
-      isCompleted: false,
-    };
-
-    if (architect && architect.trim() !== "") {
-      whereClause.architect = {
-        contains: architect,
-      };
-    }
-
-    if (projectName && projectName.trim() !== "") {
-      whereClause.projectName = {
-        contains: projectName,
-      };
-    }
-
-    if (isPrimaryPort !== undefined) {
-      whereClause.isPrimaryPort = isPrimaryPort;
-    }
-
-    if (starPortType && starPortType.trim() !== "") {
-      whereClause.starPortType = starPortType;
-    }
-
-    const allData = await prisma.colonizationData.findMany({
-      where: whereClause,
-    });
-
-    // Apply dynamic timeLeft calculation to all projects
-    const dataWithDynamicTime = applyDynamicTimeLeftToArray(allData);
-
-    // Filter out expired projects (timeLeft <= 0, but keep infinite projects with timeLeft = 0)
-    const activeProjects = dataWithDynamicTime.filter((project) => {
-      // Keep projects with timeLeft = 0 (infinite) or timeLeft > 0 (still has time)
-      const timeLeft = project.timeLeft ?? 0;
-      return timeLeft === 0 || timeLeft > 0;
-    });
-
-    // Helper function to create multi-level sort comparison
-    const createSortComparator = (withDistance: boolean = false) => {
-      return (a: any, b: any) => {
-        // 1. Distance (if position provided) - closer first
-        if (withDistance && a.distance !== b.distance) {
-          return a.distance - b.distance;
-        }
-
-        // 2. Time Left - less time first, but 0 is treated as infinite (last)
-        const aTimeLeft = a.timeLeft ?? 0;
-        const bTimeLeft = b.timeLeft ?? 0;
-
-        // Handle 0 as infinite - move to end
-        const aTimeLeftSortValue =
-          aTimeLeft === 0 ? Number.MAX_SAFE_INTEGER : aTimeLeft;
-        const bTimeLeftSortValue =
-          bTimeLeft === 0 ? Number.MAX_SAFE_INTEGER : bTimeLeft;
-
-        if (aTimeLeftSortValue !== bTimeLeftSortValue) {
-          return aTimeLeftSortValue - bTimeLeftSortValue;
-        }
-
-        // 3. Is Primary Port - primary ports first (descending)
-        if (a.isPrimaryPort !== b.isPrimaryPort) {
-          return b.isPrimaryPort ? 1 : -1;
-        }
-
-        // 4. Progress - less progress first (ascending)
-        const aProgress = a.progress ?? 0;
-        const bProgress = b.progress ?? 0;
-        if (aProgress !== bProgress) {
-          return aProgress - bProgress;
-        }
-
-        // If all criteria are equal, maintain original order
-        return 0;
-      };
-    };
-
-    // If position is provided, calculate distances and apply full sorting
-    if (position) {
-      const dataWithDistance = activeProjects
-        .filter((item) => {
-          // Filter out items with incomplete position data
-          return (
-            item.positionX !== null &&
-            item.positionX !== undefined &&
-            item.positionY !== null &&
-            item.positionY !== undefined &&
-            item.positionZ !== null &&
-            item.positionZ !== undefined
-          );
-        })
-        .map((item) => {
-          const euclideanDistance = Math.sqrt(
-            Math.pow(item.positionX! - position.x, 2) +
-              Math.pow(item.positionY! - position.y, 2) +
-              Math.pow(item.positionZ! - position.z, 2),
-          );
-
-          return {
-            ...item,
-            distance: euclideanDistance,
-          };
-        })
-        .sort(createSortComparator(true)); // Sort with distance priority
-
-      return dataWithDistance.slice(skip, skip + pageSize);
-    }
-
-    // If no position provided, use sorting without distance
-    const sortedData = activeProjects.sort(createSortComparator(false));
-
-    return sortedData.slice(skip, skip + pageSize);
-  } catch (error) {
-    console.error("Error fetching colonization data:", error);
-    throw error;
-  }
+  const { items } = await queryColonizationProjects(page, pageSize, {
+    projectName,
+    architect,
+    position,
+    isPrimaryPort,
+    starPortType,
+    systemName,
+  });
+  return items;
 }
 
 export async function getParticipantsByColonizationId(
@@ -243,21 +306,50 @@ export async function getParticipantsByColonizationId(
   }
 }
 
-export async function countColonizationActiveProjects(): Promise<number> {
+/**
+ * Batch-fetches participants for multiple colonization projects in a single query.
+ */
+export async function getParticipantsByColonizationIds(
+  colonizationIds: number[],
+): Promise<Map<number, string[]>> {
+  const result = new Map<number, string[]>();
+  for (const id of colonizationIds) {
+    result.set(id, []);
+  }
+  if (colonizationIds.length === 0) {
+    return result;
+  }
+
   try {
-    // Get all non-completed projects
+    const rows = await prisma.participantOnProject.findMany({
+      where: { colonizationDataId: { in: colonizationIds } },
+      include: { participant: true },
+    });
+    for (const row of rows) {
+      const list = result.get(row.colonizationDataId) ?? [];
+      list.push(row.participant.userId);
+      result.set(row.colonizationDataId, list);
+    }
+    return result;
+  } catch (error) {
+    console.error("Error batch fetching participants:", error);
+    throw error;
+  }
+}
+
+export async function countColonizationActiveProjects(
+  filters: ColonizationFilters = {},
+): Promise<number> {
+  try {
     const allProjects = await prisma.colonizationData.findMany({
-      where: { isCompleted: false },
+      where: buildColonizationWhereClause(filters),
     });
 
-    // Apply dynamic timeLeft calculation and filter out expired projects
-    const dataWithDynamicTime = applyDynamicTimeLeftToArray(allProjects);
-    const activeProjects = dataWithDynamicTime.filter((project) => {
-      const timeLeft = project.timeLeft ?? 0;
-      return timeLeft === 0 || timeLeft > 0;
-    });
-
-    return activeProjects.length;
+    const active = filterActiveProjects(allProjects);
+    if (filters.position) {
+      return active.filter(hasValidPosition).length;
+    }
+    return active.length;
   } catch (error) {
     console.error("Error counting active colonization projects:", error);
     throw error;
@@ -270,14 +362,12 @@ export async function participateInColonizationData(
 ): Promise<any> {
   try {
     return await prisma.$transaction(async (tx) => {
-      // First, get or create the participant
       const participant = await tx.participant.upsert({
         where: { userId },
         create: { userId },
         update: {},
       });
 
-      // Then create the relationship in ParticipantOnProject
       return await tx.participantOnProject.create({
         data: {
           participantId: participant.id,
@@ -384,9 +474,8 @@ export async function getSystemInfoFromCacheWithAge(
       return { systemInfo: null, isExpired: false };
     }
 
-    const now = new Date();
-    const cacheAge = now.getTime() - cached.updatedAt.getTime();
-    const maxAge = maxAgeHours * 60 * 60 * 1000; // Convert hours to milliseconds
+    const cacheAge = Date.now() - cached.updatedAt.getTime();
+    const maxAge = maxAgeHours * AppSettings.HOURS_TO_MILISEC;
     const isExpired = cacheAge > maxAge;
 
     const systemInfo: SystemInfo = {
@@ -408,8 +497,9 @@ export async function getSystemInfoFromCacheWithAge(
 
 export async function cacheSystemInfo(systemInfo: SystemInfo): Promise<void> {
   try {
+    const key = systemInfo.name.toLowerCase();
     await prisma.systemInfoCache.upsert({
-      where: { systemName: systemInfo.name.toLowerCase() },
+      where: { systemName: key },
       update: {
         positionX: systemInfo.coords.x,
         positionY: systemInfo.coords.y,
@@ -418,7 +508,7 @@ export async function cacheSystemInfo(systemInfo: SystemInfo): Promise<void> {
         updatedAt: new Date(),
       },
       create: {
-        systemName: systemInfo.name.toLowerCase(),
+        systemName: key,
         positionX: systemInfo.coords.x,
         positionY: systemInfo.coords.y,
         positionZ: systemInfo.coords.z,
@@ -490,20 +580,25 @@ export async function getSystemInfoCacheStats(): Promise<{
   }
 }
 
+function isCacheFresh(updatedAt: Date, maxAgeMs: number): boolean {
+  return Date.now() - updatedAt.getTime() <= maxAgeMs;
+}
+
 export async function cacheColonizationProgress(
   buildId: string,
   data: RavenColonialProgress,
 ): Promise<void> {
   try {
+    const serialized = JSON.stringify(data);
     await prisma.ravenColonialCache.upsert({
       where: { buildId },
       update: {
-        data: JSON.stringify(data),
+        data: serialized,
         updatedAt: new Date(),
       },
       create: {
         buildId,
-        data: JSON.stringify(data),
+        data: serialized,
       },
     });
   } catch (error) {
@@ -517,20 +612,20 @@ export async function getColonizationProgressCache(
 ): Promise<RavenColonialProgress | null> {
   try {
     const cached = await prisma.ravenColonialCache.findUnique({
-      where: { buildId: buildId },
+      where: { buildId },
     });
 
-    if (cached) {
-      const now = new Date();
-      const cacheAge = now.getTime() - cached.updatedAt.getTime();
-      const maxAge = AppSettings.DEFAULT_RAVENCOLONIAL_TIMEOUT; // 6 hours in milliseconds
-
-      if (cacheAge <= maxAge) {
-        return JSON.parse(cached.data) as RavenColonialProgress;
-      }
+    if (
+      cached &&
+      isCacheFresh(cached.updatedAt, AppSettings.DEFAULT_RAVENCOLONIAL_TIMEOUT)
+    ) {
+      return parseCachedJson<RavenColonialProgress>(
+        cached.data,
+        `ravenColonial:${buildId}`,
+      );
     }
   } catch (error) {
-    console.error("Error fetching RavenColonial progress:", error);
+    console.error("Error fetching RavenColonial progress cache:", error);
     throw error;
   }
   return null;
@@ -544,16 +639,14 @@ export async function getSystemTrafficFromCache(
       where: { systemName: systemName.toLowerCase() },
     });
 
-    if (cached) {
-      const now = new Date();
-      const cacheAge = now.getTime() - cached.updatedAt.getTime();
-      const maxAge = AppSettings.DEFAULT_EDSM_TRAFFIC_TIMEOUT; // 1 Hour in milliseconds
-      if (cacheAge <= maxAge) {
-        return cached;
-      }
+    if (
+      cached &&
+      isCacheFresh(cached.updatedAt, AppSettings.DEFAULT_EDSM_TRAFFIC_TIMEOUT)
+    ) {
+      return cached;
     }
   } catch (error) {
-    console.error("Error fetching system traffic from cache: ", error);
+    console.error("Error fetching system traffic from cache:", error);
     throw error;
   }
 
@@ -562,24 +655,30 @@ export async function getSystemTrafficFromCache(
 
 export async function cacheSystemTraffic(
   systemName: string,
-  data: any,
+  data: unknown,
 ): Promise<void> {
   try {
+    const key = systemName.toLowerCase();
+    const serialized = JSON.stringify(data);
     await prisma.systemTrafficCache.upsert({
-      where: { systemName: systemName.toLowerCase() },
+      where: { systemName: key },
       update: {
-        data: JSON.stringify(data),
+        data: serialized,
         updatedAt: new Date(),
       },
       create: {
-        systemName: systemName.toLowerCase(),
-        data: JSON.stringify(data),
+        systemName: key,
+        data: serialized,
       },
     });
   } catch (error) {
-    console.error("Error caching system death data: ", error);
+    console.error("Error caching system traffic data:", error);
     throw error;
   }
+}
+
+export async function disconnectDatabase(): Promise<void> {
+  await prisma.$disconnect();
 }
 
 export default prisma;

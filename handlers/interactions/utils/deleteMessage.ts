@@ -1,24 +1,35 @@
 import { Message } from "discord.js";
 
 /**
- *  Deletes the message if it exists.
- *  if the deletion of the message fails, it will log the error.
- *  @param message Message to delete.
+ * Deletes a message if it exists, ignoring already-deleted messages (10008).
  */
-async function deleteMessage(message: Message | null | undefined) {
-  if (message === null || message === undefined) {
-    return;
+async function deleteMessage(
+  message: Message | null | undefined,
+): Promise<boolean> {
+  if (!message) {
+    return false;
   }
-  await message.delete().catch((error) => {
-    if (error.code === 10008) {
-      console.info("Message Already Deleted");
-    } else if (error.code === 50027) {
-      // This is a known error
-      console.error("Failed to delete message 50027 error");
-    } else {
-      console.error("Unknown Error: ", error);
+  try {
+    await message.delete();
+    return true;
+  } catch (error: any) {
+    if (error?.code === 10008) {
+      console.info("Message already deleted.");
+      return true;
     }
-  });
+    if (error?.code === 50027) {
+      console.error("Failed to delete message: invalid webhook token (50027).");
+      return false;
+    }
+    if (error?.code === 50001 || error?.code === 50013) {
+      console.warn(
+        `Missing permissions to delete message (${error.code}).`,
+      );
+      return false;
+    }
+    console.error("Unknown error deleting message:", error);
+    return false;
+  }
 }
 
 export default deleteMessage;

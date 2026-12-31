@@ -1,0 +1,25 @@
+{"question":"What is the difference between Reputation and Influence in Elite Dangerous?","expectKeywords":["reputation","influence"],"topic":"bgs"}
+{"question":"How do you win a War vs an Election?","expectKeywords":["war","election","conflict zone","combat bond"],"topic":"bgs"}
+{"question":"Does turning in exploration data affect faction influence during a Conflict?","expectKeywords":["exploration","influence","conflict"],"topic":"bgs"}
+{"question":"What is the soft cap on bounty hunting per tick?","expectKeywords":["bounty","cap","tick","influence"],"topic":"bgs"}
+{"question":"When does Expansion happen and how far can a faction expand?","expectKeywords":["expansion","75","light"],"topic":"bgs"}
+{"question":"What triggers a faction Retreat from a star system?","expectKeywords":["retreat","2.5"],"topic":"bgs"}
+{"question":"What is the difference between Pending, Active, and Recovering states?","expectKeywords":["pending","active","recovering"],"topic":"bgs"}
+{"question":"How do inf and rep missions affect BGS differently?","expectKeywords":["influence","reputation","mission"],"topic":"bgs"}
+{"question":"What are the effects of Boom and Investment states?","expectKeywords":["boom","investment"],"topic":"bgs"}
+{"question":"How does Lockdown affect station services and how do you clear it?","expectKeywords":["lockdown","bounty"],"topic":"bgs"}
+{"question":"How does Civil Liberty state happen?","expectKeywords":["civil liberty","bounty"],"topic":"bgs"}
+{"question":"Does trading at a loss hurt faction influence?","expectKeywords":["trade","loss","influence"],"topic":"bgs"}
+{"question":"How do Conflict Zones work for War vs Civil War?","expectKeywords":["conflict zone","war","civil war"],"topic":"bgs"}
+{"question":"What happens to influence when a faction is locked in a Conflict?","expectKeywords":["conflict","lock","influence"],"topic":"bgs"}
+{"question":"What is a tick in the Background Simulation?","expectKeywords":["tick","daily"],"topic":"bgs"}
+{"question":"How does Famine or Outbreak get cleared quickly?","expectKeywords":["famine","outbreak","food","medicine"],"topic":"bgs"}
+{"question":"What does Pirate Attack state do to bounty payouts?","expectKeywords":["pirate attack","bounty"],"topic":"bgs"}
+{"question":"How do passenger missions affect BGS states and influence?","expectKeywords":["passenger","influence"],"topic":"bgs"}
+{"question":"What happens when a faction owns all assets in a system during a war?","expectKeywords":["asset","station","war"],"topic":"bgs"}
+{"question":"How does negative influence from murder and committing crimes work?","expectKeywords":["crime","murder","influence"],"topic":"bgs"}
+{"question":"What is the invasion expansion distance vs standard expansion?","expectKeywords":["invasion","expansion"],"topic":"bgs"}
+{"question":"Can a native faction retreat from its home system?","expectKeywords":["native","retreat"],"topic":"bgs"}
+{"question":"How does black market trading affect a controlling faction?","expectKeywords":["black market","influence"],"topic":"bgs"}
+{"question":"What causes Infrastructure Failure state?","expectKeywords":["infrastructure failure"],"topic":"bgs"}
+{"question":"How do cz tiers (Low, Medium, High) compare for winning a war?","expectKeywords":["low","medium","high","conflict zone"],"topic":"bgs"}

@@ -1,112 +1,129 @@
 import {
+  ButtonStyle,
   ChatInputCommandInteraction,
   CommandInteraction,
   EmbedBuilder,
+  MessageFlags,
 } from "discord.js";
 import EDSM from "../../../utils/edsm";
+import createInfluenceChart from "../../../utils/influenceChart";
 import { AppSettings } from "../../../utils/settings";
 import { SystemFactionInfo } from "../../../utils/systemInfoModel";
 import systemEmbedMessage from "../../systemInfoEmbed";
-import deleteInteraction from "../utils/deleteInteractions";
 import CreateButtons from "../utils/createButtons";
+import deleteInteraction from "../utils/deleteInteractions";
 
 /**
- * Shows influence of all the factions in the system
+ * Shows live factions, influence %, states, and the influence history graph
+ * for a star system (`/systemfaction <system_name> [days]`).
+ * Merges the former `/factionhistory` command into one cached call.
  */
-
-async function systemFactionInfo(interaction: CommandInteraction) {
-  const chatInputInteraction = interaction as ChatInputCommandInteraction;
-
-  // CommandName and options
-  const options = chatInputInteraction.options;
-
-  /*
-    System faction info command [BOT_SYSTEM_FACTION_INFO_COMMAND_NAME]
-  */
-
-  // Get the system name from the command
-  const systemName: string =
+async function systemFactionInfo(
+  interaction: CommandInteraction,
+): Promise<void> {
+  const options = (interaction as ChatInputCommandInteraction).options;
+  const systemName =
     options.get(AppSettings.INTERACTION_SYSTEM_NAME_ID)?.value?.toString() ||
-    AppSettings.DEFAULT_SYSTEM_NAME;
+    AppSettings.DEFAULT_STAR_SYSTEM_NAME;
 
-  // Defer message reply
-  // as API call may take more than 3 seconds
-  await interaction.deferReply().catch((err) => {
-    console.error(`Error in System Faction deferReply: ${err}`);
-  });
+  const rawDays = options.get(AppSettings.INTERACTION_DAY_NAME_ID)?.value;
+  const days =
+    rawDays !== undefined && rawDays !== null ? Number(rawDays) : 10;
 
-  // Initialization of create Button class
-  const createButton = new CreateButtons();
-
-  // Initialize the EDSM
-  const edsm = new EDSM();
-
-  // Get the system info from EDSM API
-  let systemFactionInfo: SystemFactionInfo | null =
-    await edsm.getSystemFactionInfo(systemName);
-
-  // Create a dismiss button for the replies
-  let dismissButton = createButton.createDismissButton();
-
-  // If API call returns null
-  // That means the system is not found
-  if (!systemFactionInfo || !systemFactionInfo.id) {
+  if (!Number.isInteger(days) || days < 1 || days > 100) {
     await interaction
-      .editReply({
-        content: "No System found with Name: " + systemName,
-        components: [dismissButton],
+      .reply({
+        flags: MessageFlags.Ephemeral,
+        content: "Days must be a whole number between 1 and 100.",
       })
       .catch((err) => {
-        console.error(`Error in editReply: ${err}`);
+        console.error("Error in systemfaction validation reply:", err);
       });
-    deleteInteraction(interaction, AppSettings.ERROR_MESSAGE_DIMISS_TIMEOUT);
-  } else if (
-    !systemFactionInfo.controllingFaction ||
-    systemFactionInfo.factions.length === 0
-  ) {
-    /*
-        If the system is found but there is no controlling faction
-        Send a message saying that Inhabitated system.
-        Create a embed message
-        With System URL
-      */
-    await interaction
-      .editReply({
-        embeds: [
-          new EmbedBuilder()
-            .setTitle(`Inhabitated System: ${systemFactionInfo.name}`)
-            .setURL(systemFactionInfo.url),
-        ],
-        components: [dismissButton],
-      })
-      .catch((err) => {
-        console.error(`Error in editReply: ${err}`);
-      });
-    deleteInteraction(interaction, AppSettings.ERROR_MESSAGE_DIMISS_TIMEOUT);
-  } else {
-    // Create embed message for the system faction info
-    // Reply embed message
-    // With dismiss button
-
-    let inaraSystemUrl = `${
-      AppSettings.BOT_INARA_SYSTEM_SEARCH_URL
-    }${encodeURIComponent(systemName)}`;
-
-    let embeded_message = systemEmbedMessage(systemFactionInfo);
-    embeded_message.setURL(inaraSystemUrl);
-
-    await interaction
-      .editReply({
-        embeds: [embeded_message],
-        components: [dismissButton],
-      })
-      .catch((err) => {
-        console.error(`Error in editReply: ${err}`);
-      });
+    return;
   }
 
-  // Delete the message after [HELP_MESSAGE_DISMISS_TIMEOUT]
-  // deleteInteraction(interaction, AppSettings.HELP_MESSAGE_DISMISS_TIMEOUT);
+  await interaction.deferReply().catch((err) => {
+    console.error("Error in System Faction deferReply:", err);
+  });
+
+  const dismissButton = new CreateButtons().createDismissButton(
+    AppSettings.BUTTON_DISMISS_ID,
+    AppSettings.BUTTON_CLOSE_LABEL,
+    ButtonStyle.Secondary,
+  );
+  const edsm = new EDSM();
+
+  // Always fetch with showHistory=1 (cached 3h in memory; also satisfies wing enrichment lookups)
+  const factionInfo: SystemFactionInfo | null =
+    await edsm.getSystemFactionInfo(systemName, 1);
+
+  if (!factionInfo || !factionInfo.id) {
+    await interaction
+      .editReply({
+        content: `I couldn't find **${systemName}** on EDSM. Please double-check the system name spelling.`,
+        components: [dismissButton],
+      })
+      .catch((err) => {
+        console.error("Error in System Faction editReply:", err);
+      });
+    deleteInteraction(interaction, AppSettings.ERROR_MESSAGE_DISMISS_TIMEOUT);
+    return;
+  }
+
+  if (
+    !factionInfo.controllingFaction ||
+    !factionInfo.factions ||
+    factionInfo.factions.length === 0
+  ) {
+    const uninhabitedEmbed = new EmbedBuilder()
+      .setTitle(`Uninhabited System: ${factionInfo.name}`)
+      .setColor(AppSettings.DEFAULT_EMBED_COLOR);
+    if (factionInfo.url) {
+      uninhabitedEmbed.setURL(factionInfo.url);
+    }
+
+    await interaction
+      .editReply({
+        embeds: [uninhabitedEmbed],
+        components: [dismissButton],
+      })
+      .catch((err) => {
+        console.error("Error in System Faction editReply:", err);
+      });
+    deleteInteraction(interaction, AppSettings.ERROR_MESSAGE_DISMISS_TIMEOUT);
+    return;
+  }
+
+  const inaraSystemUrl = `${AppSettings.BOT_INARA_SYSTEM_SEARCH_URL}${encodeURIComponent(factionInfo.name)}`;
+  const embeddedMessage = systemEmbedMessage(factionInfo);
+  embeddedMessage.setURL(inaraSystemUrl);
+
+  if (days > 1) {
+    const chartUrl = await createInfluenceChart(factionInfo.factions, days);
+    if (chartUrl) {
+      embeddedMessage.setImage(chartUrl);
+      embeddedMessage.setDescription(
+        `Controlling faction: **${factionInfo.controllingFaction.name}** · ${days}-day influence chart`,
+      );
+    } else {
+      embeddedMessage.setDescription(
+        `Controlling faction: **${factionInfo.controllingFaction.name}** · *Influence history graph unavailable*`,
+      );
+    }
+  } else {
+    embeddedMessage.setDescription(
+      `Controlling faction: **${factionInfo.controllingFaction.name}**`,
+    );
+  }
+
+  await interaction
+    .editReply({
+      embeds: [embeddedMessage],
+      components: [dismissButton],
+    })
+    .catch((err) => {
+      console.error("Error in System Faction editReply:", err);
+    });
 }
 
 export default systemFactionInfo;

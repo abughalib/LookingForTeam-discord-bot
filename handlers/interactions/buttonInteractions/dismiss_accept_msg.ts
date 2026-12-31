@@ -1,33 +1,43 @@
 import { ButtonInteraction, MessageFlags } from "discord.js";
+import deleteMessage from "../utils/deleteMessage";
 
-/** Delete accept message
- * Only the using which are mentioned in the message should be able to delete the message.
- * @param interaction Button Interaction
+/**
+ * Deletes an accepted-invite message.
+ * Only users mentioned in the message can delete it.
  */
-function deleteAcceptMessage(interaction: ButtonInteraction) {
+async function deleteAcceptMessage(
+  interaction: ButtonInteraction,
+): Promise<void> {
   const message = interaction.message;
-  if (message) {
-    const mentionedUsers = message.mentions.users;
-    const user = interaction.user;
-    if (mentionedUsers.has(user.id)) {
-      message.delete();
-      interaction.reply({
+  if (!message) {
+    await interaction
+      .reply({
         flags: MessageFlags.Ephemeral,
-        content: "Message deleted",
-      });
-    } else {
-      interaction.reply({
-        flags: MessageFlags.Ephemeral,
-        content: "You are not allowed to delete this message",
-      });
-    }
-  } else {
-    interaction.reply({
-      flags: MessageFlags.Ephemeral,
-      content: "Message not found",
-    });
-    console.error("Message is null: " + message);
+        content: "Message not found.",
+      })
+      .catch((error) => console.error("deleteAcceptMessage reply failed:", error));
+    return;
   }
+
+  if (!message.mentions.users.has(interaction.user.id)) {
+    await interaction
+      .reply({
+        flags: MessageFlags.Ephemeral,
+        content: "You are not allowed to delete this message.",
+      })
+      .catch((error) => console.error("deleteAcceptMessage deny failed:", error));
+    return;
+  }
+
+  const deleted = await deleteMessage(message);
+  await interaction
+    .reply({
+      flags: MessageFlags.Ephemeral,
+      content: deleted
+        ? "Message deleted."
+        : "Could not delete the message (it may have already been removed or permissions are missing).",
+    })
+    .catch((error) => console.error("deleteAcceptMessage reply failed:", error));
 }
 
 export default deleteAcceptMessage;

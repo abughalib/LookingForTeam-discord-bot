@@ -1,25 +1,27 @@
 interface SystemDeath {
   id: number;
-  id64: number;
+  id64?: number;
   name: string;
-  deaths: Traffic;
+  url?: string;
+  discovery?: Discovery | null;
+  deaths: Traffic | null;
 }
 
 interface ServerStatusModel {
   lastUpdate: string;
   type: string;
   message: string;
-  status: 2;
+  status: number;
 }
 
 interface SystemTrafficInfo {
   id: number;
-  id64: number;
+  id64?: number;
   name: string;
-  url: string;
-  discovery: Discovery | null;
+  url?: string;
+  discovery?: Discovery | null;
   traffic: Traffic | null;
-  breakdown: { [key: string]: number } | null;
+  breakdown: Record<string, number> | null;
 }
 
 interface SystemInfo {
@@ -71,4 +73,6 @@ export {
   TickInfo,
   Position,
   SystemInfo,
+  Traffic,
+  Discovery,
 };

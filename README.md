@@ -1,204 +1,118 @@
-# Looking For Team invite discord bot.
+# Looking For Team — Elite Dangerous Discord Bot
 
-**Specifically Designed for Elite Dangerous Community.**
+A Discord bot built for the **Elite Dangerous** community to organize wings, track Background Simulation (BGS) ticks and system intel, manage colonization builds, and answer game questions via `/ask`.
 
-![image](https://github.com/abughalib/LookingForTeam-discord-bot/actions/workflows/node.js.yml/badge.svg)
-![image](https://github.com/abughalib/LookingForTeam-discord-bot/actions/workflows/docker-image.yml/badge.svg)
+![Node.js CI](https://github.com/abughalib/LookingForTeam-discord-bot/actions/workflows/node.js.yml/badge.svg)
+![Docker CI](https://github.com/abughalib/LookingForTeam-discord-bot/actions/workflows/docker-image.yml/badge.svg)
 
-## Table of Contents
+---
 
-- [Looking For Team invite discord bot.](#looking-for-team-invite-discord-bot)
-  - [Table of Contents](#table-of-contents)
-  - [Technologies](#technologies)
-  - [Dependencies on Websites](#dependencies-on-websites)
-  - [Screenshots](#screenshots)
-    - [Screenshot of Team Creations](#screenshot-of-team-creations)
-    - [Screenshot of Team Request](#screenshot-of-team-request)
-    - [Screenshot of Other Features](#screenshot-of-other-features)
-  - [Configure](#configure)
-  - [Build](#build)
-  - [Run dev mode](#run-dev-mode)
-  - [Run production mode](#run-production-mode)
-- [Features](#features)
-- [Features in Progress](#features-in-progress)
-- [Future Plans](#future-plans)
-- [Contribution](#contribution)
-- [Configure it for Different Game.](#configure-it-for-different-game)
-- [Info](#info)
+## Features
 
-## Technologies
+- **Team / Wing Finder (`/wing`, `/winghelp`)**
+  - 28 activities via autocomplete (or enter your own), smart spot limits (max 4 standard, larger allowed for Open/Operations), and natural start/duration inputs (`now`, `30m`, `1h 30m`, `20:00 UTC`).
+  - Interactive card buttons: **Join** (**Check status** when full), **Leave**, private **Requests** queue (**Accept** / **Decline** for the creator), and **Close** (creator or moderator with *Manage Messages*).
+  - Membership notifications via DM (with **Join** / **Check status** fallback if DMs are closed) and restart-safe automatic expiry stored in SQLite (`WingTeam`).
+  - Non-blocking enrichments: optional `colonization_project` linking, cached EDSM `System Intel`, and cached `Last BGS Tick`.
+- **AI Assistant (`/ask`)** *(optional)*
+  - Multi-step Hybrid RAG combining dense vectors (`Qwen3-Embedding-0.6B`) + native LanceDB Tantivy BM25 FTS (`RRFReranker`).
+  - Grounded answers with inline citations, document versioning/priority, and **automatic diagram attachments** from `data/kb_assets/`.
+  - Routes live tick/system questions directly to `edservertick.de` and EDSM, fills uncovered topics via **LangSearch**, and uses **Gemini Flash-Lite** first with automatic fallback to local Ollama or an OpenAI-compatible server (e.g., LM Studio).
+  - Ephemeral replies with **Share in Channel**, **Search Web**, and **Close** buttons.
+  - Deep dive: [`features/vector_search/README.md`](features/vector_search/README.md).
+- **Server Tick & System Intel**
+  - **`/lastservertick [system]`** — Latest tick, next estimated window, and UTC tick trend graph via `edservertick.de` + QuickChart.
+  - **`/systemfaction <system> [days]`** — Live controlling faction, influence %, states, and 1–100 day influence trend chart.
+  - **`/systemtraffic <system>`** & **`/systemdeath <system>`** — Recent ship traffic and Commander deaths.
+- **System Colonization Tracking**
+  - `/colonization_add`, `/colonization_list`, `/colonization_progress`, `/colonization_join`, `/colonization_leave`, `/colonization_update`, `/colonization_remove`, `/colonization_help` with autocomplete project names, distance sorting, and cached RavenColonial progress.
+- **Full Command Guide (`/help`)** — Ephemeral overview of every command and feature in the bot.
 
-This project is created with:
+---
 
-- [Node](https://nodejs.org)
-- [TypeScript](https://www.typescriptlang.org/)
-- [Discordjs](https://discord.js.org/)
-- [Quickchart](https://quickchart.io/)
-- [Sqlite](https://www.sqlite.org/)
+## Quick Start
 
-## Dependencies on Websites
+> For full setup, `.env` options, systemd deployment, and `/ask` RAG ingestion instructions, see **[`INSTALL.md`](INSTALL.md)**.
 
-- Current Faction Info: [EDSM](https://www.edsm.net/)
-- System Faction History: [EDSM](https://www.edsm.net/) and [QuickChart](https://quickchart.io/)
-- System Traffic: [EDSM](https://www.edsm.net/)
-- System Death: [EDSM](https://www.edsm.net/)
-- Last Tick Info: [ELITE BGS](https://elitebgs.app/bgsbot/)
+```bash
+git clone https://github.com/abughalib/LookingForTeam-discord-bot.git
+cd LookingForTeam-discord-bot
+npm ci
+npx prisma generate
+DATABASE_URL="file:./database.db" npx prisma migrate deploy
+npm run build
+node dist/index.js
+```
+
+**Requirements:** Node.js `>= 26.0.0`, npm `>= 11.0.0`, and a Discord bot token (`LOOKING_FOR_TEAM_BOT_TOKEN` in `.env`).
+
+### Useful Scripts
+
+```bash
+npm start          # Dev mode (ts-node index.ts)
+npm run typecheck  # Type-check source and tests
+npm run build      # Compile TypeScript to dist/
+bash run-tests.sh  # Full test suite (temp SQLite DB)
+npm run eval:rag   # Benchmark Vector vs BM25 vs Hybrid RRF
+```
+
+### Docker
+
+```bash
+docker compose up -d --build
+```
+
+---
 
 ## Screenshots
 
 <details>
   <summary>Show</summary>
 
-### Screenshot of Team Creations
+### Team Creation
+1. Platform Selection:<br>
+   ![Platform Selection](./screenshots/platform_selection.jpg)
+2. Creating a New Team:<br>
+   ![Create Team](./screenshots/create_team.png)
+3. Activity Selection:<br>
+   ![Activity Selection](./screenshots/game_activity_selection.png)
+4. Team Card:<br>
+   ![Team Card](./screenshots/xbox_wing_request.jpg)
 
-1. Platform Selection: <br>
-   ![image](./screenshots/platform_selection.jpg)
-2. Creating new Team:<br>
-   ![image](./screenshots/create_team.png)
-3. Select Game Activity:<br>
-   ![image](./screenshots/game_activity_selection.png)
-4. Final Team Creation Message:<br>
-   ![image](./screenshots/xbox_wing_request.jpg)
+### Team Requests
+1. Request Team Invite:<br>
+   ![Team Request](./screenshots/team_request.png)
+2. Request Accepted:<br>
+   ![Team Request Accepted](./screenshots/team_request_accept.png)
 
-### Screenshot of Team Request
-
-1. Request Team invite:<br>
-   ![image](./screenshots/team_request.png)
-2. Team Request Accepted:<br>
-   ![image](./screenshots/team_request_accept.png)
-
-### Screenshot of Other Features
-
+### System Intel
 1. System Faction History:<br>
-   ![image](./screenshots/system_faction_history.png)
+   ![System Faction History](./screenshots/system_faction_history.png)
 2. System Traffic:<br>
-   ![image](./screenshots/system_traffic.png)
+   ![System Traffic](./screenshots/system_traffic.png)
 3. System Death Info:<br>
-![image](./screenshots/system_death_info.png)
+   ![System Death Info](./screenshots/system_death_info.png)
 </details>
 
-## Configure
+---
 
-- Make Sure you have [Node 18+ Installed](https://nodejs.org/en/download/)
-- [Create a Discord bot](https://discord.com/developers/applications)
-- Go to Bot in Discord Developer Portal→ settings
-  - Give your Bot a nice name and Picture
-  - Reset Token, Enter 2FA code (if you have any)
-  - Copy the Token and set your environment variable.
-    - In Windows
-      - Search for `Edit the system enviroment variables`
-      - Select the result it would take you to System Properties.
-      - Click on Environment Variables
-      - Under User variables for "Your Username"-> Click New.
-      - Variable Name: `LOOKING_FOR_TEAM_BOT_TOKEN` && Variable Value: `Your Bot Token`
-      - Select OK → OK → OK, Restart your Terminal, CMD or IDE.
-    - In Linux
-      - Open your Terminal and use the command
-        ```bash
-        export LOOKING_FOR_TEAM_BOT_TOKEN=your_token_here
-        ```
-      - To make it persist add it to User's Profile
-      - In Terminal
-        ```bash
-        nano ~/.bash_profile
-        ```
-      - Add the following at the end of the file
-        ```bash
-        export LOOKING_FOR_TEAM_BOT_TOKEN=your_token_here
-        ```
+## Technologies & Services
 
-- Select your bot on Discord Developer Portal→OAuth2→URL Generator
-  - In scope
-    - Select `bot`.
-  - In Bot Permission
-    - `Read Messages`
-    - `Send Messages`
-    - `Manage Messages`
-    - `Use Slash Commands`
-- Copy Generated URL and open it on a web browser and select Server.
+- **Core:** [Node.js](https://nodejs.org) (`>= 26`), [TypeScript](https://www.typescriptlang.org/), [discord.js](https://discord.js.org/), [Prisma 7](https://www.prisma.io/) + [SQLite](https://www.sqlite.org/) (`@prisma/adapter-better-sqlite3`), [QuickChart](https://quickchart.io/)
+- **AI / RAG (optional):** [LanceDB](https://lancedb.com/), [Ollama](https://ollama.com/) / OpenAI-compatible servers (e.g., LM Studio), Gemini API (Flash-Lite), [LangSearch](https://langsearch.com/)
+- **External APIs:** [edservertick.de](https://edservertick.de) (BGS ticks), [EDSM](https://www.edsm.net/) (factions, history, traffic, deaths, coordinates), [RavenColonial](https://ravencolonial.com/) (colonization progress)
 
-## Build
+---
 
-- Using NPM
-  ```bash
-  npm install
-  ```
-  ```bash
-  npm run build
-  ```
-- Docker
-  ```bash
-    docker build .
-  ```
+## Contributing
 
-## Run dev mode
+Issues and pull requests are welcome! See the [Open Source Guides](https://opensource.guide/) for general contribution tips, and run `npm run typecheck && npm run build && bash run-tests.sh` before opening a PR.
 
-- Start using NPM
-  ```bash
-  npm start
-  ```
-- Manually
-  ```bash
-  ts-node index.ts
-  ```
+---
 
-## Run production mode
+## Credits & Knowledge Base Attribution
 
-- using Node
-  ```bash
-  node dist/index.js
-  ```
-- using Docker
-  ```bash
-  docker-compose up
-  ```
-
-# Features
-
-- Create/Delete Team.
-- Accept/Reject/Cancel Team Invite.
-- Auto Message Delete when team expires.
-- System Faction History, Traffic and Death.
-
-_Checkout the [Screenshots](#screenshots) section._
-
-# Features in Progress
-
-- Unit Testing.
-- Adding SQLite for caching the API result.
-- Adding channel ID for replies.
-
-# Future Plans
-
-- Adding more features like Exploration and Mining.
-- Make it available for other game without editing configuration
-
-# Contribution
-
-Before contributing, please read the [common contributors guide](https://opensource.guide/) for useful information.
-
-- If you have anything to ask, raise a issue.
-- Feel like something is missing raise an issue.
-- If you feel like you can help me with code, have a look at the issues section.
-
-# Configure it for Different Game.
-
-Change the values in [AppSetting](./utils/settings.ts)
-
-- `GAME_NAME`: Your Game Name
-- `DEFAULT_GAME_VERSION`: Your game Version.
-  _if you have only one version across Console and PC platform then leave `PC_CHANNEL_ID` empty_
-- `AVAILABLE_GAME_VERSIONS`: In case of Multiple game version.
-- `BOT_HELP_COMMAND_REPLY_FIELD_VALUES`: Change it according to your game.
-
-  **Optional**
-
-- `BOT_WING_COMMAND_NAME`: Change the team invite command.
-- Change the titles of respective channel and their channel Names.
-- Comment out the API URLs if you don't need them or exclude the commands from discord server.
-
-# Info
-
-_EDSM, ELITE BGS and QuickChart are copyright of their respective owners_
-
-_Elite Dangerous © 1984 - 2022 Frontier Developments Plc_
+- **BGS Guides & Research (`edbgs-science`):** Local BGS guides and research documents used to build the `/ask` knowledge base (including *The Complete BGS Guide v4* and community conflict/exploration notes) come from **[`vanderaj/edbgs-science`](https://github.com/vanderaj/edbgs-science)** by Andrew van der Stock (CMDR Purrfect), Sirius Inc, and the ED BGS Science community, licensed under **CC0 1.0 Universal**.
+  - *Note:* Any files extracted from that repository into `docs/guides/` or indexed into `data/lancedb/` are a **static snapshot/copy** taken at ingest time — **not** an upstream mirror or live-updating source. For the latest editions, errata, or to report corrections, please visit the upstream repository and the ED BGS Discord `#bgs-feedback` channel.
+- *edservertick.de, EDSM, RavenColonial, QuickChart, and LangSearch are copyright of their respective owners.*
+- *Elite Dangerous © 1984 – 2026 Frontier Developments Plc.*

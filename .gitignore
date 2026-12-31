@@ -5,3 +5,7 @@ docker-compose.test.yml
 .env
 *.db
 coverage
+data/lancedb/
+data/kb_assets/
+scripts/__pycache__/
+.venv/

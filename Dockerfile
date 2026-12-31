@@ -1,12 +1,16 @@
-FROM node:latest
+FROM node:26-slim
 
 WORKDIR /usr/app
-# Copy package.json file
-COPY ["package.json", "./"]
-RUN npm install
-# Copy other resources
-ADD . /usr/app
 
-RUN npm run build
+COPY package.json package-lock.json ./
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends python3 make g++ \
+  && npm ci \
+  && apt-get purge -y --auto-remove python3 make g++ \
+  && rm -rf /var/lib/apt/lists/*
+
+COPY . .
+
+RUN npx prisma generate && npm run build
 
 CMD ["node", "dist/index.js"]

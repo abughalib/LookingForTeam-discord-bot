@@ -1,99 +1,92 @@
 import {
+  ButtonStyle,
   ChatInputCommandInteraction,
   CommandInteraction,
-  GuildMember,
-  MessageFlags,
+  EmbedBuilder,
 } from "discord.js";
 import EDSM from "../../../utils/edsm";
+import { clampText } from "../../../utils/embedUtils";
 import { AppSettings } from "../../../utils/settings";
-import embedMessage from "../../embeded_message";
 import CreateButtons from "../utils/createButtons";
 
 /**
- * No of death in a particular system, these included PVP interactions
- * Data is fetched from EDSM.
- * Timeline: Day, Week, Total
+ * Number of deaths in a particular system, including PVP interactions.
+ * Data is fetched from EDSM (cached 2h). Renders horizontally in 3 columns.
  */
 async function systemDeath(
   interaction: CommandInteraction,
-  userInterected: GuildMember,
-) {
-  let chatInputInteraction = interaction as ChatInputCommandInteraction;
-
-  // CommandName and options
-  const options = chatInputInteraction.options;
-
-  // Get system name from the command
-  const systemName: string =
+  nickName: string,
+): Promise<void> {
+  const options = (interaction as ChatInputCommandInteraction).options;
+  const systemName =
     options.get(AppSettings.INTERACTION_SYSTEM_NAME_ID)?.value?.toString() ||
     AppSettings.DEFAULT_STAR_SYSTEM_NAME;
 
-  // Get NickName for that specific server of that user
-  const nickName = userInterected?.nickname || interaction.user.username;
+  const dismissButton = new CreateButtons().createDismissButton(
+    AppSettings.BUTTON_DISMISS_ID,
+    AppSettings.BUTTON_CLOSE_LABEL,
+    ButtonStyle.Secondary,
+  );
 
-  // The title for the embed message
-  const title: string = "System Death Info";
-
-  // Defer message reply
   await interaction.deferReply().catch((err) => {
-    console.error(`Error in System Death Info: ${err}`);
+    console.error("Error in System Death Info deferReply:", err);
   });
 
-  // Initialize the EDSM
   const edsm = new EDSM();
+  const deathInfo = await edsm.getSystemDeath(systemName);
 
-  // Get the system Death from EDSM API
-  const systemDeath = await edsm.getSystemDeath(systemName);
-
-  // System Death info is not found
-  // or System Death death is undefined
-  if (systemDeath === null || systemDeath.deaths === undefined) {
-    // Reply with a message
-    // Saying that there is no death info for that system
+  if (!deathInfo || !deathInfo.deaths) {
     await interaction
       .editReply({
-        content: "Cannot find system Death Info!",
+        content: `I couldn't find death reports for **${systemName}** on EDSM. Please double-check the system name spelling.`,
+        components: [dismissButton],
       })
       .catch((err) => {
-        console.error(`Error in System Death Info: ${err}`);
+        console.error("Error in System Death Info (not found):", err);
       });
     return;
   }
 
-  // Breakdown of the death info
-  const listFieldheading = ["System Name", ...AppSettings.SYSTEM_TIMELINE];
+  const embed = new EmbedBuilder()
+    .setColor(AppSettings.DEFAULT_EMBED_COLOR)
+    .setAuthor({ name: `Requested by ${nickName}` })
+    .setTitle(
+      clampText(
+        `${deathInfo.name} — System Deaths`,
+        AppSettings.MAX_EMBED_TITLE_LENGTH,
+      ),
+    )
+    .addFields(
+      {
+        name: "Today",
+        value: Number(deathInfo.deaths.day ?? 0).toLocaleString("en-US"),
+        inline: true,
+      },
+      {
+        name: "This Week",
+        value: Number(deathInfo.deaths.week ?? 0).toLocaleString("en-US"),
+        inline: true,
+      },
+      {
+        name: "All Time",
+        value: Number(deathInfo.deaths.total ?? 0).toLocaleString("en-US"),
+        inline: true,
+      },
+    )
+    .setFooter({ text: "Source: EDSM" })
+    .setTimestamp(Date.now());
 
-  // Breakdown of the death info
-  // By Time
-  const listFieldValues = [
-    systemDeath.name,
-    systemDeath.deaths.day,
-    systemDeath.deaths.week,
-    systemDeath.deaths.total,
-  ];
+  if (deathInfo.url) {
+    embed.setURL(deathInfo.url);
+  }
 
-  // Initialization of create Button class
-  const createButton = new CreateButtons();
-
-  // Create dismiss button
-  let dismissButton = createButton.createDismissButton();
-
-  // Create the embed message
-  const embeded_message = embedMessage(
-    title,
-    listFieldheading,
-    listFieldValues,
-    nickName,
-  );
-
-  // Reply embed message
   await interaction
     .editReply({
-      embeds: [embeded_message],
+      embeds: [embed],
       components: [dismissButton],
     })
     .catch((err) => {
-      console.error(`Error in System Death Info: ${err}`);
+      console.error("Error in System Death Info editReply:", err);
     });
 }
 

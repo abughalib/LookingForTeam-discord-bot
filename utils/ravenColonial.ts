@@ -7,35 +7,54 @@ import { AppSettings } from "./settings";
 import { httpsRequest } from "./httpsRequest";
 
 export class RavenColonial {
-  async checkProgressFromRevColonial(buildId: string) {
-    // Check cache first
-    let cachedData = await getColonizationProgressCache(buildId);
-    if (cachedData) {
-      return cachedData;
+  async checkProgressFromRevColonial(
+    buildId: string,
+  ): Promise<RavenColonialProgress | null> {
+    const trimmedId = buildId.trim();
+    if (!trimmedId) return null;
+
+    // Check cache first; never let a cache read error block a live API lookup
+    try {
+      const cachedData = await getColonizationProgressCache(trimmedId);
+      if (cachedData) {
+        return cachedData;
+      }
+    } catch (error) {
+      console.error("Error reading RavenColonial cache:", error);
     }
 
-    // Fetch from RavenColonial if not in cache
-    const url = `${AppSettings.BOT_RAVENCOLONIAL_DETAIL_FETCH_URL}${buildId}`;
+    const url = `${AppSettings.BOT_RAVENCOLONIAL_DETAIL_FETCH_URL}${encodeURIComponent(trimmedId)}`;
 
     try {
-      let response = await httpsRequest(url, {
+      console.log("Cache miss, fetching RavenColonial API for buildId:", trimmedId);
+      const response = await httpsRequest(url, {
         method: "GET",
         headers: AppSettings.BOT_REAL_BROWSER_HEADERS,
+        timeoutMs: AppSettings.RAVENCOLONIAL_HTTP_TIMEOUT_MS,
       });
-
-      console.log("Cache miss, fetching from API for buildId:", buildId);
 
       if (!response.ok) {
         console.error(
-          `Error fetching RavenColonial data: ${response.status} ${response.statusText}`
+          `Error fetching RavenColonial data: ${response.status} ${response.statusText}`,
         );
         return null;
       }
 
-      let data: RavenColonialProgress = await response.json();
+      const data = (await response.json()) as RavenColonialProgress;
+      if (
+        !data ||
+        typeof data.maxNeed !== "number" ||
+        typeof data.sumNeed !== "number"
+      ) {
+        console.warn("Invalid RavenColonial payload for buildId:", trimmedId);
+        return null;
+      }
 
-      // Cache the fetched data
-      await cacheColonizationProgress(buildId, data);
+      try {
+        await cacheColonizationProgress(trimmedId, data);
+      } catch (cacheError) {
+        console.error("Error caching RavenColonial progress:", cacheError);
+      }
 
       return data;
     } catch (error) {

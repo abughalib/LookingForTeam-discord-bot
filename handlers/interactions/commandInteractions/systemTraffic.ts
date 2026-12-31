@@ -1,154 +1,187 @@
 import {
+  ButtonStyle,
   ChatInputCommandInteraction,
   CommandInteraction,
-  GuildMember,
+  EmbedBuilder,
 } from "discord.js";
-import EDSM from "../../../utils/edsm";
-import { getEliteShipAndCount } from "../../../utils/helpers";
-import { AppSettings } from "../../../utils/settings";
-import embedMessage from "../../embeded_message";
 import {
   cacheSystemTraffic,
   getSystemTrafficFromCache,
 } from "../../../utils/database";
+import EDSM, { normalizeSystemTraffic } from "../../../utils/edsm";
+import { clampText } from "../../../utils/embedUtils";
+import { getEliteShipAndCount, parseCachedJson } from "../../../utils/helpers";
 import { SystemTrafficInfo } from "../../../utils/models";
+import { AppSettings } from "../../../utils/settings";
 import CreateButtons from "../utils/createButtons";
 
-/**
- * No of ships passed through the system, breakdown by ships.
- * Timeline: Day, Week, Total
- */
+function buildShipColumns(
+  shipNames: string[],
+  shipCounts: string[],
+): Array<{ name: string; value: string; inline: boolean }> {
+  if (shipNames.length === 0) return [];
 
+  const lines = shipNames.map((name, idx) => `**${shipCounts[idx]}** × ${name}`);
+  const colCount = lines.length <= 4 ? 1 : lines.length <= 10 ? 2 : 3;
+  const perCol = Math.ceil(lines.length / colCount);
+  const fields: Array<{ name: string; value: string; inline: boolean }> = [];
+
+  for (let c = 0; c < colCount; c++) {
+    const slice = lines.slice(c * perCol, (c + 1) * perCol);
+    if (slice.length === 0) continue;
+
+    let value = slice.join("\n");
+    if (value.length > AppSettings.MAX_EMBED_FIELD_VALUE_LENGTH) {
+      const kept: string[] = [];
+      let len = 0;
+      for (const line of slice) {
+        if (len + line.length + 1 > AppSettings.MAX_EMBED_FIELD_VALUE_LENGTH - 24) {
+          kept.push(`*+${slice.length - kept.length} more*`);
+          break;
+        }
+        kept.push(line);
+        len += line.length + 1;
+      }
+      value = kept.join("\n");
+    }
+
+    fields.push({
+      name: c === 0 ? `Ships (24h · ${shipNames.length} types)` : "\u200b",
+      value,
+      inline: true,
+    });
+  }
+
+  return fields;
+}
+
+/**
+ * Number of ships passed through the system, breakdown by ship type.
+ * Timeline: Day, Week, Total. Renders horizontally in compact 3-column rows.
+ */
 async function systemTraffic(
   interaction: CommandInteraction,
-  userInterected: GuildMember,
-) {
-  const chatInputInteraction = interaction as ChatInputCommandInteraction;
-
-  // CommandName and options
-  const options = chatInputInteraction.options;
-
-  // Title for the embed message
-  const title: string = "System Traffic Info";
-
-  // Get system name from the command
-  const systemName: string =
+  nickName: string,
+): Promise<void> {
+  const options = (interaction as ChatInputCommandInteraction).options;
+  const systemName =
     options.get(AppSettings.INTERACTION_SYSTEM_NAME_ID)?.value?.toString() ||
-    "SOL";
+    AppSettings.DEFAULT_STAR_SYSTEM_NAME;
 
-  // Get NickName for that specific server
-  const nickName = userInterected?.nickname || interaction.user.username;
+  const dismissButton = new CreateButtons().createDismissButton(
+    AppSettings.BUTTON_DISMISS_ID,
+    AppSettings.BUTTON_CLOSE_LABEL,
+    ButtonStyle.Secondary,
+  );
 
-  // Create Dismiss button
-  const dismissButton = new CreateButtons().createDismissButton();
-
-  // Defer message reply
-  // Ephermal true so that only the user can see the message
   await interaction.deferReply().catch((err) => {
-    console.error(`Error in System Traffic Info: ${err}`);
+    console.error("Error in System Traffic Info deferReply:", err);
   });
 
-  // Get the system Traffic info
   const systemTrafficInfo = await getSystemTrafficInfo(systemName);
 
-  // If API call returns null
-  // That means the system is not found
   if (systemTrafficInfo === null) {
     await interaction
       .editReply({
-        content: "Cannot find Traffic Info",
+        content: `I couldn't find traffic info for **${systemName}** on EDSM. Please double-check the system name spelling.`,
         components: [dismissButton],
       })
       .catch((err) => {
-        console.error(
-          `Error in System Traffic Info__ Cannot find Traffic Info: ${err}`,
-        );
+        console.error("Error in System Traffic Info (not found):", err);
       });
     return;
   }
 
-  // If the breakdown is null or underfined
-  // That means there is no traffic info for that system
-  if (!systemTrafficInfo.breakdown || !systemTrafficInfo.traffic) {
+  if (!systemTrafficInfo.traffic) {
     await interaction
       .editReply({
-        content: "No ship info is in EDSM for this system",
+        content: `EDSM doesn't have any ship traffic reports for **${systemName}** yet.`,
         components: [dismissButton],
       })
       .catch((err) => {
-        console.error(
-          `Error in System Traffic Info__ No ship info is in EDSM for this system: ${err}`,
-        );
+        console.error("Error in System Traffic Info (no traffic):", err);
       });
     return;
   }
 
-  // Breakdown of the traffic info
-  // Ship name and count
   const shipsAndCount = getEliteShipAndCount(systemTrafficInfo);
-
-  // Embed message heading
-  const listFieldheading: string[] = [
-    "System Name",
-    ...AppSettings.SYSTEM_TIMELINE,
-    ...shipsAndCount.shipNames,
-  ];
-
-  // Embed message Values
-  const listFieldValue: string[] = [
-    systemTrafficInfo.name,
-    systemTrafficInfo.traffic.day.toString(),
-    systemTrafficInfo.traffic.week.toString(),
-    systemTrafficInfo.traffic.total.toString(),
-    ...shipsAndCount.shipCount,
-  ];
-
-  // Create the embed message
-  const embeded_message = embedMessage(
-    title,
-    listFieldheading,
-    listFieldValue,
-    nickName,
+  const shipColumns = buildShipColumns(
+    shipsAndCount.shipNames,
+    shipsAndCount.shipCount,
   );
 
-  // Reply embed message
-  interaction
+  const embed = new EmbedBuilder()
+    .setColor(AppSettings.DEFAULT_EMBED_COLOR)
+    .setAuthor({ name: `Requested by ${nickName}` })
+    .setTitle(
+      clampText(
+        `${systemTrafficInfo.name} — System Traffic`,
+        AppSettings.MAX_EMBED_TITLE_LENGTH,
+      ),
+    )
+    .addFields(
+      {
+        name: "Today",
+        value: Number(systemTrafficInfo.traffic.day ?? 0).toLocaleString("en-US"),
+        inline: true,
+      },
+      {
+        name: "This Week",
+        value: Number(systemTrafficInfo.traffic.week ?? 0).toLocaleString("en-US"),
+        inline: true,
+      },
+      {
+        name: "All Time",
+        value: Number(systemTrafficInfo.traffic.total ?? 0).toLocaleString("en-US"),
+        inline: true,
+      },
+      ...shipColumns,
+    )
+    .setFooter({ text: "Source: EDSM" })
+    .setTimestamp(Date.now());
+
+  if (systemTrafficInfo.url) {
+    embed.setURL(systemTrafficInfo.url);
+  }
+
+  await interaction
     .editReply({
-      embeds: [embeded_message],
+      embeds: [embed],
       components: [dismissButton],
     })
     .catch((error) => {
-      console.error(`Error in System Traffic Info: ${error}`);
+      console.error("Error in System Traffic Info editReply:", error);
     });
 }
 
 async function getSystemTrafficInfo(
   systemName: string,
 ): Promise<SystemTrafficInfo | null> {
-  const edsm = new EDSM();
-
-  const systemTrafficInfoCache = await getSystemTrafficFromCache(systemName);
-
-  if (!systemTrafficInfoCache) {
-    // Fetch from EDSM API
-    const systemTrafficInfo = await edsm.getSystemTrafficInfo(systemName);
-
-    if (!systemTrafficInfo) {
-      console.error("EDSM not responding: ", systemTrafficInfo);
-      return null;
+  const cached = await getSystemTrafficFromCache(systemName);
+  if (cached) {
+    const parsed = parseCachedJson<unknown>(
+      cached.data,
+      `systemTraffic:${systemName}`,
+    );
+    const normalized = normalizeSystemTraffic(parsed);
+    if (normalized && normalized.traffic) {
+      return normalized;
     }
-
-    // Cache the system info
-    await cacheSystemTraffic(systemName, systemTrafficInfo);
-
-    return systemTrafficInfo;
   }
 
-  if (systemTrafficInfoCache) {
-    return JSON.parse(systemTrafficInfoCache.data) as SystemTrafficInfo;
+  const edsm = new EDSM();
+  const freshData = await edsm.getSystemTrafficInfo(systemName);
+  if (!freshData) {
+    return null;
   }
 
-  return null;
+  try {
+    await cacheSystemTraffic(systemName, freshData);
+  } catch (error) {
+    console.error("Failed to cache system traffic info:", error);
+  }
+
+  return freshData;
 }
 
 export default systemTraffic;

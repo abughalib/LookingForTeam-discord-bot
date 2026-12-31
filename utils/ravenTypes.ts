@@ -5,7 +5,7 @@ export interface RavenColonialProgress {
   sumNeed: number;
   maxNeed: number;
   complete: boolean;
-  commodities: Map<string, number>;
+  commodities: Record<string, number>;
   ready: string[];
   linkedFC: any[];
   buildType: string;
@@ -23,7 +23,7 @@ export interface RavenColonialProgress {
   timeCompleted: string | null;
   timestarted: string | null;
   isPrimaryPort: boolean;
-  commanders: Map<string, Array<any>>;
+  commanders: Record<string, Array<any>>;
   notes: string;
   bodyType: string | null;
   bodyFeatures: string | null;
