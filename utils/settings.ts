@@ -327,6 +327,7 @@ export class AppSettings {
   static readonly BUTTON_COLONIZATION_SELECT_PREFIX = "colonization_list_select";
   static readonly BUTTON_AI_SHARE_PREFIX = "ai_share";
   static readonly BUTTON_AI_SEARCH_WEB_PREFIX = "ai_search_web";
+  static readonly BUTTON_AI_DELETE_SHARED_PREFIX = "ai_delete_shared";
 
   // Button Labels corresponding to CustomIDs.
   static readonly BUTTON_DELETE_LABEL = "Delete";

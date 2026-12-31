@@ -14,14 +14,41 @@ import {
   buildAskAiEmbed,
   buildImageAttachments,
 } from "../commandInteractions/askAi";
+import CreateButtons from "../utils/createButtons";
+import deleteMessage from "../utils/deleteMessage";
 
 /**
- * Handles `Share in Channel` and `Search Web` buttons on `/ask` replies.
+ * Handles `Share in Channel`, `Search Web`, and `Delete` (shared) buttons on `/ask` replies.
  */
 export async function handleAskAiButton(
   interaction: ButtonInteraction,
 ): Promise<void> {
   const { customId } = interaction;
+  const deleteSharedPrefix = `${AppSettings.BUTTON_AI_DELETE_SHARED_PREFIX}:`;
+  if (customId.startsWith(deleteSharedPrefix)) {
+    const ownerId = customId.slice(deleteSharedPrefix.length);
+    if (!ownerId || ownerId !== interaction.user.id) {
+      await interaction
+        .reply({
+          content: "Only the person who shared this message can delete it.",
+          flags: MessageFlags.Ephemeral,
+        })
+        .catch(() => {});
+      return;
+    }
+
+    const deleted = await deleteMessage(interaction.message);
+    await interaction
+      .reply({
+        content: deleted
+          ? "Message deleted."
+          : "Could not delete the message (it may have already been removed or permissions are missing).",
+        flags: MessageFlags.Ephemeral,
+      })
+      .catch(() => {});
+    return;
+  }
+
   const isShare = customId.startsWith(`${AppSettings.BUTTON_AI_SHARE_PREFIX}:`);
   const isWeb = customId.startsWith(`${AppSettings.BUTTON_AI_SEARCH_WEB_PREFIX}:`);
   if (!isShare && !isWeb) return;
@@ -54,10 +81,14 @@ export async function handleAskAiButton(
     try {
       const embed = EmbedBuilder.from(stored.embedData);
       const files = buildImageAttachments(stored.imagePaths);
+      const deleteRow = new CreateButtons().createDismissButton(
+        `${AppSettings.BUTTON_AI_DELETE_SHARED_PREFIX}:${interaction.user.id}`,
+      );
       await (channel as TextChannel).send({
         content: `Shared by <@${interaction.user.id}>:`,
         embeds: [embed],
         files,
+        components: [deleteRow],
       });
       await interaction
         .reply({

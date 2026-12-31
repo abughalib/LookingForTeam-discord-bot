@@ -59,10 +59,11 @@ async function interactionButtonHandler(
     return;
   }
 
-  // `/ask` AI share & web search buttons
+  // `/ask` AI share, web search, and delete-shared buttons
   if (
     customId.startsWith(`${AppSettings.BUTTON_AI_SHARE_PREFIX}:`) ||
-    customId.startsWith(`${AppSettings.BUTTON_AI_SEARCH_WEB_PREFIX}:`)
+    customId.startsWith(`${AppSettings.BUTTON_AI_SEARCH_WEB_PREFIX}:`) ||
+    customId.startsWith(`${AppSettings.BUTTON_AI_DELETE_SHARED_PREFIX}:`)
   ) {
     await handleAskAiButton(interaction);
     return;
